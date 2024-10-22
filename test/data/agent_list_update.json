@@ -1,0 +1,6 @@
+{
+    "Metric": {
+        "is_collision_detection_enabled": true,
+        "is_light_violation_detection_enabled": true
+    }
+}
