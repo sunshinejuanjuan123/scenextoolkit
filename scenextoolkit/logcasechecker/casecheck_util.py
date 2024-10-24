@@ -85,18 +85,21 @@ DEFAULT_JSON = {
 class CaseChecker:
 
     def run(self, args):
+        self.checker(args.input, args.output, args.default, args.update)
 
-        agent_list = load_json(args.input)
+    def checker(self, input, output, default, update):
 
-        if not args.default == None:
-            agent_list_default = load_json(args.default)
+        agent_list = load_json(input)
+
+        if not default == None:
+            agent_list_default = load_json(default)
         else:
             agent_list_default = DEFAULT_JSON
 
         add_default(agent_list, agent_list_default)
 
-        if not args.update == None:
-            agent_list_update = load_json(args.update)
+        if not update == None:
+            agent_list_update = load_json(update)
             add_update(agent_list, agent_list_update)
 
-        save_json(args.output, agent_list)
+        save_json(output, agent_list)

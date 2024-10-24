@@ -10,6 +10,7 @@
 from scenextoolkit.logcasechecker import CaseChecker
 import argparse
 
+
 def main():
 
     # logcasechecker -i agent_list.json -o agent_list_output.json -d agent_list_default.json -u agent_list_update.json
@@ -20,4 +21,3 @@ def main():
     parser.add_argument('-u', '--update', help='update agentlist')
     args = parser.parse_args()
     CaseChecker().run(args)
-    
