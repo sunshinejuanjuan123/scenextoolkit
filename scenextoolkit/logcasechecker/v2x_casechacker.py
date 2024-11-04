@@ -10,7 +10,8 @@
 import os
 import json
 import zipfile
-from easydict import EasyDict
+from tqdm import tqdm
+
 from tempfile import TemporaryDirectory
 
 from scenextoolkit.logcasechecker.casecheck_util import CaseChecker
@@ -22,7 +23,7 @@ def checker(root_path, agent_list_default, agent_list_update):
     with open(case_list_path, 'r') as f:
         case_list = json.load(f)
 
-    for case in case_list:
+    for case in tqdm(case_list, desc="checking"):
         with TemporaryDirectory() as temp_dir:
             zip_path = os.path.join(root_path, case + '.zip')
             with zipfile.ZipFile(zip_path, 'r') as z:
@@ -49,10 +50,6 @@ def arg_parse():
     args = parser.parse_args()
     return args
 
-    # hdmap_path: str = None,
-    # default_light_color: str = None,
-    # default_light_time: int = None,
-
 
 def main():
     args = arg_parse()
@@ -62,5 +59,5 @@ def main():
 
 if __name__ == '__main__':
     # # 使用示例
-    # python scenextoolkit/logcasechecker/v2x_casechacker.py -i case -d test/data/agent_list_default.json -u test/data/agent_list_update.json
+    # python scenextoolkit.logcasechecker.v2x_casechacker -i case -d test/data/agent_list_default.json -u test/data/agent_list_update.json
     main()
