@@ -1,0 +1,39 @@
+2024_07_29_09_06_40_L2_A02-548_10920_pvbGt:
+  ann_manual_label:
+    ann_manual_label_platform: sensebee
+    ann_manual_label_task_id: '27371'
+  ann_quality_check:
+    ann_quality_check_id: -1
+    ann_quality_check_type: pvbGtQc
+  anno: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/2024_11_10_08_06_16_gt_reb_e2g_241120.jsonl
+  case_name: 2024_07_29_09_06_40_L2_A02-548_10920_pvbGt
+  eval_image_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/evaluation/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt_key_frame_engine.True_projection_optim.False.png
+  eval_image_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/evaluation/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt_key_frame_engine.True_projection_optim.False.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=b%2BnxCSJB%2BdABiJN88UASXXZtK68%3D&Expires=2595201717
+  frame_num: 1239
+  level: null
+  meta_json: ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2024_07/2024_07_30/A02-548/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/meta.json
+  pap_case_name: 20240729090641_20240729090845-ShangHai-A02-548
+  root: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt
+  scene: pilot
+  vehicle_id: A02-548
+  video_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/visualize/27371_2024_07_29_09_06_40_L2_A02-548_10920_pvbGt_key_frame_engine.True_projection_optim.False.mp4
+  video_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10920/2024_07_29_09_06_40_L2_A02-548_10920_pvbGt/visualize/27371_2024_07_29_09_06_40_L2_A02-548_10920_pvbGt_key_frame_engine.True_projection_optim.False.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=TOBBZXj9I9mLM%2F0ih%2BCBoIxZXwU%3D&Expires=2595201705
+2024_07_20_14_10_18_L2_A02-548_10634_pvbGt:
+  anno: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/2024_09_04_09_04_48_gt_reb_241107_reb_e2g_241120.jsonl
+  case_name: 2024_07_20_14_10_18_L2_A02-548_10634_pvbGt
+  eval_image_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/evaluation/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.False.png
+  eval_image_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/evaluation/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.False.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=dNMfxXaO3QIYX0snq5Xhffx3rBw%3D&Expires=2589452304
+  frame_num: 295
+  level: null
+  meta_json: ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2024_07/2024_07_22/A02-548/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/meta.json
+  pap_case_name: 20240720141018_20240720141047-ShangHai-A02-548
+  refine_anno: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/2024_09_04_07_03_42_gradient_optimized_refined_gt_reb_241107_reb_e2g_241120.jsonl
+  refine_eval_image_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/evaluation/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.True.png
+  refine_eval_image_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/evaluation/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.True.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=BcpTUCKWv8h3lzPuMk2vibDaXoY%3D&Expires=2589452272
+  refine_level: null
+  refine_video_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/visualize/25419_2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.True.mp4
+  refine_video_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/visualize/25419_2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.True.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=TIQOz9G0MKeAzHGpx%2Fvl5F21JKM%3D&Expires=2589452267
+  root: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt
+  vehicle_id: A02-548
+  video_path: ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/visualize/25419_2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.False.mp4
+  video_url: http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb/sensebee/J6E/autolabel-10634/2024_07_20_14_10_18_L2_A02-548_10634_pvbGt/visualize/25419_2024_07_20_14_10_18_L2_A02-548_10634_pvbGt_key_frame_engine.True_projection_optim.False.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=%2FiKUDJuAe6WnqMGKCprnbSTvg%2F8%3D&Expires=2589452299

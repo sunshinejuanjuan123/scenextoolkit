@@ -1,0 +1,19 @@
+2024_07_05_15_00_49_L2_A02-548_10313_pvbGt:
+  "root": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt"
+  "anno": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/gt.jsonl"
+  "case_name": "2024_07_05_15_00_49_L2_A02-548_10313_pvbGt"
+  "pap_case_name": "20240705150049_20240705150118-ShangHai-A02-548"
+  "vehicle_id": "A02-548"
+  "frame_num": 291
+  "meta_json": "ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2024_07/2024_07_08/A02-548/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/meta.json"
+  "video_path": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/visualize/23888_2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.False.mp4"
+  "video_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/visualize/23888_2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.False.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=bTHMGgSD%2BMUy1AShPlETV4Lvj7E%3D&Expires=2584927252"
+  "eval_image_path": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/evaluation/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.False.png"
+  "eval_image_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/evaluation/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.False.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=AUJYXwqmPkF1HHj7LuIN97U96Io%3D&Expires=2584927255"
+  "level": null
+  "refine_anno": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/gradient_optimized_refined_gt.jsonl"
+  "refine_video_path": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/visualize/23888_2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.True.mp4"
+  "refine_video_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/visualize/23888_2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.True.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=JGZrLCrUW78oD4qYjQR5vRhwxkU%3D&Expires=2584927225"
+  "refine_eval_image_path": "ad_system_common_auto:s3://sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/evaluation/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.True.png"
+  "refine_eval_image_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/data.infra.gt_labels/pvb_sensebee/J6E/autolabel-10313/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt/evaluation/2024_07_05_15_00_49_L2_A02-548_10313_pvbGt_key_frame_engine.True_projection_optim.True.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=zKGQ5sVTLGG%2F7zBEC7y6AY62cR4%3D&Expires=2584927228"
+  "refine_level": null
