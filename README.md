@@ -1,6 +1,6 @@
 <div align="center">
     <img src="./doc/header.png" width=10%>
-    <h4>自动驾驶轨仿真场景库工具集</h4>
+    <h4>自动驾驶端到端仿真场景库工具集</h4>
     <img src="https://img.shields.io/static/v1?label=version&message=0.1.0&color=green">
     <h3>
         <a href="#quick-start">快速开始</a>
@@ -25,7 +25,7 @@ Table of Contents
 
 
 # SceneXToolkit
-本项目为仿真场景库工具箱，旨在提供通用的LogCase文件校验、修正、转换等功能。
+本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换等功能。
 
 ## 1 主要功能
 

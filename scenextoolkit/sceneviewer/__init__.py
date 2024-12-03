@@ -1,10 +1,7 @@
 #!/usr/bin/python3
 # -*- coding:utf-8 -*-
-'''
-@Author: zhangjiahao1@senseauto.com
-@Date: 2024/10/22 16:00:11
-@Desc:
-
-'''
-
-from .casecheck_util import CaseChecker
+"""
+@Author: lihan1@senseauto.com
+@Date: 2024-12-03 14:08:54
+@Desc: 
+"""
