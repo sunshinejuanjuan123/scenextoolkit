@@ -23,6 +23,9 @@ from mapxtoolkit.mapparser import HDMap
 
 class PAPGTViewer:
 
+    BACKGROUD_COLOR = 'w'
+    LANE_LINE_COLOR = 'k'
+
     def __init__(self,
                  inspva_path: str,
                  gt_label_path: str,
@@ -82,7 +85,7 @@ class PAPGTViewer:
             all_lines.append(rotated_points)
 
         # 创建 LineCollection 对象
-        lc = LineCollection(all_lines, colors='k', linestyles='--', linewidths=1)
+        lc = LineCollection(all_lines, colors=self.LANE_LINE_COLOR, linestyles='--', linewidths=1)
 
         # 将 LineCollection 添加到轴
         self.ax.add_collection(lc)
@@ -207,6 +210,7 @@ class PAPGTViewer:
         self.ax.set_aspect('equal')
         self.ax.set_xlim(-120, 70)
         self.ax.set_ylim(-40, 40)
+        self.ax.set_facecolor(self.BACKGROUD_COLOR)
 
     @staticmethod
     def _load_csv(csv_file):
