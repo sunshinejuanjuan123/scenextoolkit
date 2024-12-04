@@ -1,5 +1,6 @@
 from aoss_client.client import Client
 from io import StringIO
+import os
 
 
 class WarpedClient(Client):
@@ -26,4 +27,17 @@ class WarpedClient(Client):
         else:
             pass
 
+        s3_path = s3_path.replace("{", "").replace("}", "")
+
         return s3_path
+
+    def copy_tree_2_local(self, src_path, dst_path):
+        """
+        Copies a tree from S3 to the local file system.
+        """
+        cluster = src_path.split(":")[0]
+        for k, v in self.get_file_iterator(src_path):
+            s3_file_path = "{}:s3://{}".format(cluster, k)
+            local_path = s3_file_path.split(src_path)[1][1:]
+            os.makedirs(os.path.dirname(os.path.join(dst_path, local_path)), exist_ok=True)
+            self.download_file(s3_file_path, os.path.join(dst_path, local_path))

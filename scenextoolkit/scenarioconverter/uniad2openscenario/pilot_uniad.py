@@ -14,6 +14,8 @@ from scenextoolkit.scenarioconverter.uniad2openscenario.utils.logparser import L
 from scenextoolkit.scenarioconverter.uniad2openscenario.coordTransform_py.coordTransform_utils import wgs84_to_gcj02
 from mapxtoolkit.mapquery import HDMapQuery
 
+from scenextoolkit.utils.fix_tencent_map import fix_tencent_map
+
 CAM_NAMES = [
     'center_camera_fov120', 'left_camera_fov195', 'right_camera_fov195', 'front_camera_fov195',
     'rear_camera_fov195', 'center_camera_fov30', 'right_front_camera', 'left_front_camera',
@@ -337,20 +339,21 @@ def create_cases_from_meta_dir(meta_dir, save_path, hdmap_path, hdmp):
     map_region = 200  # 200M
     half_map_region = map_region * 0.5
 
-    file_name = os.path.basename(os.path.dirname(meta_dir))
-    # file_name = os.path.basename(meta_dir)
+    # file_name = os.path.basename(os.path.dirname(meta_dir))
+    file_name = os.path.basename(meta_dir)
 
     csv_list, ref_imgs, map_center_list, cam_config_list, ego_df = create_csv_for_meta_dir(
         meta_dir, min_frame_len=10, hdmp=hdmp)
-
-    # 主车轨迹储存一下
-    # ego_df.to_csv('/home/SENSETIME/zhangwenbo2/senseauto/WM_Uniad/WM2openx/uniad/openx/A02-548_0/ego_df.csv')
 
     if len(csv_list) == 0:
         return
     for i, csv in enumerate(csv_list):  # 每一个场景是一个clip
         case_name = f"{file_name}_{i}"
         # 在这里转openx文件
+
+        os.makedirs(os.path.join(save_path, case_name), exist_ok=True)
+        # 主车轨迹储存一下
+        ego_df.to_csv(os.path.join(save_path, case_name, "ego_df.csv"))
 
         log_parser = LogParser(case_name, csv, {}, mode="no_ego")
         log_parser.case_transfer(os.path.join(save_path, case_name), [], [], [], None)
@@ -395,10 +398,29 @@ def create_cases_from_meta_dir(meta_dir, save_path, hdmap_path, hdmp):
             json.dump(agent_list, f)
 
 
+# if __name__ == "__main__":
+#     hdmap_path = "/data/pvbconverter_test/clipmap/20240729090641_20240729090845-ShangHai-A02-548.json"
+#     meta_dir = "/data/pvbconverter_test/data/A02-548/20240729090641_20240729090845-ShangHai-A02-548"  # 底下全是json文件
+#     save_path = "/data/pvbconverter_test/openx"
+#     hdmp = HDMapQuery(map_path=hdmap_path)
+#     create_cases_from_meta_dir(meta_dir, save_path, hdmap_path, hdmp)
+#     print("Done!")
+
 if __name__ == "__main__":
-    hdmap_path = "/data/pvbconverter_test/clipmap/20240729090641_20240729090845-ShangHai-A02-548.json"
-    meta_dir = "/data/pvbconverter_test/data/A02-548/20240729090641_20240729090845-ShangHai-A02-548"  # 底下全是json文件
-    save_path = "/data/pvbconverter_test/openx"
-    hdmp = HDMapQuery(map_path=hdmap_path)
-    create_cases_from_meta_dir(meta_dir, save_path, hdmap_path, hdmp)
-    print("Done!")
+    for file in os.listdir("/data/pvbconverter_test/clipmap/"):
+        case_name = file.split(".")[0]
+        vehicle_name = "-".join(case_name.split("-")[-2:])
+        meta_dir = os.path.join("/data/pvbconverter_test/data", vehicle_name, case_name)
+        save_path = os.path.join("/data/pvbconverter_test/openx")
+        fix_tencent_map(os.path.join("/data/pvbconverter_test/clipmap", file))
+        hdmp = HDMapQuery(map_path=os.path.join("/data/pvbconverter_test/clipmap", file))
+        create_cases_from_meta_dir(meta_dir, save_path,
+                                   os.path.join("/data/pvbconverter_test/clipmap", file), hdmp)
+        print("done")
+
+    # hdmap_path = "/data/pvbconverter_test/clipmap/20240729090641_20240729090845-ShangHai-A02-548.json"
+    # meta_dir = "/data/pvbconverter_test/data/A02-548/20240729090641_20240729090845-ShangHai-A02-548"  # 底下全是json文件
+    # save_path = "/data/pvbconverter_test/openx"
+    # hdmp = HDMapQuery(map_path=hdmap_path)
+    # create_cases_from_meta_dir(meta_dir, save_path, hdmap_path, hdmp)
+    # print("Done!")

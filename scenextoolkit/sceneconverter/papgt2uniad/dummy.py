@@ -103,8 +103,7 @@ def calculate_body_velocity(global_velocity, roll, pitch, yaw):
     # 定义旋转矩阵
     R_x = np.array([[1, 0, 0], [0, np.cos(roll), -np.sin(roll)], [0, np.sin(roll), np.cos(roll)]])
 
-    R_y = np.array([[np.cos(pitch), 0, np.sin(pitch)], [0, 1, 0],
-                    [-np.sin(pitch), 0, np.cos(pitch)]])
+    R_y = np.array([[np.cos(pitch), 0, np.sin(pitch)], [0, 1, 0], [-np.sin(pitch), 0, np.cos(pitch)]])
 
     R_z = np.array([[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]])
 
@@ -203,41 +202,21 @@ def convert_to_e2e_format(line_data, gps_info, scene_tags, vehicle_wlh_dict):
                 "scene_name": f"{timmestamp_str}_shanghai_{line_data['vehicle_id']}"
             },
             "detection_info": {
-                "gt_boxes":
-                [[*obj_dict["bbox3d"][:6], obj_dict["bbox3d"][-1]]
-                 for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-                "gt_names":
-                [obj_dict["label"]
-                 for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-                "gt_velocity": [obj_dict["velocity"]
-                                for obj_dict in line_data["Objects"]] if line_data["Objects"]
-                is not None else [] if line_data["Objects"] is not None else [],
-                "gt_inds":
-                [obj_dict["id"]
-                 for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-                "visible":
-                [not obj_dict["attribute"]["SHIELD"]
-                 for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-                "attributes":
-                [obj_dict["attribute"]
-                 for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+                "gt_boxes": [[*obj_dict["bbox3d"][:6], obj_dict["bbox3d"][-1]] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+                "gt_names": [obj_dict["label"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+                "gt_velocity": [obj_dict["velocity"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [] if line_data["Objects"] is not None else [],
+                "gt_inds": [obj_dict["id"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+                "visible": [not obj_dict["attribute"]["SHIELD"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+                "attributes": [obj_dict["attribute"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
             },
             "ego": {
-                "sdc_wlh":
-                vehicle_wlh_dict[line_data["vehicle_id"]]
-                if line_data["vehicle_id"] in vehicle_wlh_dict else vehicle_wlh_dict["default"],
-                "sdc_velocity":
-                gps_info["velocity"],
-                "sdc_acceleration":
-                None,
-                "sdc_angularVelocity":
-                None,
-                "sdc_throttle":
-                None,
-                "sdc_brake":
-                None,
-                "sdc_steer":
-                None
+                "sdc_wlh": vehicle_wlh_dict[line_data["vehicle_id"]] if line_data["vehicle_id"] in vehicle_wlh_dict else vehicle_wlh_dict["default"],
+                "sdc_velocity": gps_info["velocity"],
+                "sdc_acceleration": None,
+                "sdc_angularVelocity": None,
+                "sdc_throttle": None,
+                "sdc_brake": None,
+                "sdc_steer": None
             },
             "mapping": {},
             "scene_tags": scene_tags
@@ -260,9 +239,7 @@ def load_extrinsic(client, s3Root, sensor):
     """
     load extrinsic of a sensor.
     """
-    data = json.loads(
-        client.get(os.path.join(s3Root,
-                                "calib/{0}/{0}-to-car_center-extrinsic.json".format(sensor))))
+    data = json.loads(client.get(os.path.join(s3Root, "calib/{0}/{0}-to-car_center-extrinsic.json".format(sensor))))
     return data[list(data.keys())[0]]["param"]["sensor_calib"]["data"]
 
 
@@ -270,10 +247,8 @@ def load_intrinsic(client, s3Root, sensor):
     """
     load intrinsic of a sensor.
     """
-    data = json.loads(
-        client.get(os.path.join(s3Root, "calib/{0}/{0}-intrinsic.json".format(sensor))))
-    return data[list(data.keys())[0]]["param"]["cam_K"]["data"], data[list(
-        data.keys())[0]]["param"]["cam_dist"]["data"]
+    data = json.loads(client.get(os.path.join(s3Root, "calib/{0}/{0}-intrinsic.json".format(sensor))))
+    return data[list(data.keys())[0]]["param"]["cam_K"]["data"], data[list(data.keys())[0]]["param"]["cam_dist"]["data"]
 
 
 def process_one_scene(args):
@@ -283,13 +258,14 @@ def process_one_scene(args):
     # 获取索引
     try:
         meta_path = clip_data["meta_json"].replace("ad_system_common_auto:", "ad_system_common:")
-        meta_data = get_data_from_adscli(meta_path, client)
+        meta_data = get_data_from_adscli(meta_path.replace("meta.json", "data-tag.json"), client)
+        # meta_data = get_data_from_adscli(meta_path, client)
         # ! 不同类型的 meta_json 字段存储信息不同
         # scene_path = meta_data['data_parsed']
         # scene_path = "s3://sdc3-adas-3/data_collection/gt_data/pilotGtParser/drive_gt_collection/A02-548/2024_07/2024_07_05/2024_07_05_15_00_49_pilotGtParser/"
         # scene_path = os.path.dirname(os.path.dirname(meta_data['data_parsed']))
-        scene_path = os.path.dirname(os.path.dirname(meta_data["data_structure"]['config']))
-        s3Root = "ad_system_common:" + scene_path
+        scene_path = meta_data["father_data_link"]
+        s3Root = client.fix_prefix(scene_path)
         # 获取 所有数据的全局坐标系点 和 主车pose
         # print(np.array(load_extrinsic(client, s3Root, "top_center_lidar")))
         pva_path = os.path.join(s3Root, "ved", "bynav_inspva.csv").replace("{", "").replace("}", "")
@@ -319,23 +295,8 @@ def process_one_scene(args):
         template = "s3://{ak}:{sk}@{bucket}.{IP}{path}"
         first = True
 
-        # lidar2ego = load_extrinsic(client, s3Root, "top_center_lidar")
-        # CAMERA_LIST = []
-        # for sensor in client.list(os.path.join(s3Root, "calib")):
-        #     if "camera" in sensor and sensor.endswith("/"):
-        #         CAMERA_LIST.append(sensor[:-1])
-        # dict_template = {
-        #     "sensor2lidar": {
-        #         cam: (np.linalg.inv(np.array(lidar2ego)) @ np.array(
-        #             load_extrinsic(client, s3Root, cam))).tolist()
-        #         for cam in CAMERA_LIST
-        #     },
-        #     "sensor2img": {
-        #         cam: np.array(load_intrinsic(client, s3Root, cam)[0]).tolist()
-        #         for cam in CAMERA_LIST
-        #     },
-        #     "ego2lidar": np.identity(4).tolist()
-        # }
+        # download clipmap
+        client.download_file(os.path.join(s3Root, "clip_hdmap.json"), os.path.join(save_path, "../clipmap", anno_gts[0]["case_name"] + ".json"))
 
         for frame_i, frame_data in enumerate(anno_gts):
             timestamp = int(frame_data["timestamp"] / 1e6)
@@ -351,72 +312,47 @@ def process_one_scene(args):
             line_enu_velocity = frame_data["ego_velocity"]
             if abs(gps_enu_velocity[0] - line_enu_velocity[0])>1 or \
                 abs(gps_enu_velocity[1] - line_enu_velocity[1])>1:
-                # print("timestamp: ", timestamp)
-                # print("find timestemp: ", min_timestamp)
-                # print('anno_path: ', anno_path)
-                # print('scene_path: ', scene_path)
-                # print(f"velocity not match: {gps_enu_velocity} vs {line_enu_velocity}")
                 continue
 
             # 解析 meta_json数据
-            e2e_frame_json, sensor_path_dict = convert_to_e2e_format(
-                frame_data, gps_data, clip_data.get("scene_tag", None), vehicle_wlh_dict)
+            e2e_frame_json, sensor_path_dict = convert_to_e2e_format(frame_data, gps_data, clip_data.get("scene_tag", None), vehicle_wlh_dict)
             # 存储 meta_json  通过aoss_client存储
             if e2e_frame_json is None:
                 return
             if first:
                 # 创建 clip path for dest path
-                dest_clip_path = os.path.join(dest_dir_path,
-                                              e2e_frame_json["meta_info"]["vehicle_id"],
-                                              e2e_frame_json["meta_info"]["case_name"])
+                dest_clip_path = os.path.join(dest_dir_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
 
-                save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"],
-                                              e2e_frame_json["meta_info"]["case_name"])
+                save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
                 if not os.path.exists(save_clip_path):
                     os.makedirs(save_clip_path)
                 first = False
 
             # save ese_frame_json into temp_dir
-            frame_tmp_path = os.path.join(save_clip_path,
-                                          f"{e2e_frame_json['meta_info']['timestamp']}.json")
+            frame_tmp_path = os.path.join(save_clip_path, f"{e2e_frame_json['meta_info']['timestamp']}.json")
             with open(frame_tmp_path, 'w') as f:
                 json.dump(e2e_frame_json, f, indent=4)
             # 存储到 aoss
-            dest_path = os.path.join(dest_clip_path, "meta_json",
-                                     f"{e2e_frame_json['meta_info']['timestamp']}.json")
+            dest_path = os.path.join(dest_clip_path, "meta_json", f"{e2e_frame_json['meta_info']['timestamp']}.json")
 
-            dest_temp = template.format(ak=dest_ak,
-                                        sk=dest_sk,
-                                        bucket=dest_bucket,
-                                        IP=dest_IP,
-                                        path=dest_path)
+            dest_temp = template.format(ak=dest_ak, sk=dest_sk, bucket=dest_bucket, IP=dest_IP, path=dest_path)
             cmd = f"{ads_path} --threads {threads_num} {ads_signal} {frame_tmp_path} {dest_temp}"
             # print(cmd)
             save_line_to_jsonl(meta_cmd_path, cmd)
 
             # 存储 imgs + lidar
             for src_rel_path, dest_rel_path in sensor_path_dict.items():
-                src_path = os.path.join(clip_path, src_rel_path).replace(
-                    "ad_system_common_auto:s3://sdc3-gt-label-2", "")
+                src_path = os.path.join(clip_path, src_rel_path).replace("ad_system_common_auto:s3://sdc3-gt-label-2", "")
                 dest_path = os.path.join(dest_clip_path, dest_rel_path)
 
-                src_temp = template.format(ak=src_ak,
-                                           sk=src_sk,
-                                           bucket=src_bucket,
-                                           IP=src_IP,
-                                           path=src_path)
-                dest_temp = template.format(ak=dest_ak,
-                                            sk=dest_sk,
-                                            bucket=dest_bucket,
-                                            IP=dest_IP,
-                                            path=dest_path)
+                src_temp = template.format(ak=src_ak, sk=src_sk, bucket=src_bucket, IP=src_IP, path=src_path)
+                dest_temp = template.format(ak=dest_ak, sk=dest_sk, bucket=dest_bucket, IP=dest_IP, path=dest_path)
 
                 cmd = f"{ads_path} --threads {threads_num} {ads_signal} {src_temp} {dest_temp}"
-                a = os.path.join(clip_path, src_rel_path).replace("ad_system_common_auto",
-                                                                  "ad_system_common")
+                a = os.path.join(clip_path, src_rel_path).replace("ad_system_common_auto", "ad_system_common")
                 b = f"./{dest_path}"
-                # save_line_to_jsonl(cmd_path, f"{a} {b}")
-                # print(cmd)
+                save_line_to_jsonl(cmd_path, f"{a} {b}")
+
     except Exception as e:
         print(e)
         logging.error(f"Error processing clip data: {clip_data['meta_json']}")
@@ -427,10 +363,8 @@ def process_one_scene(args):
 if __name__ == "__main__":
 
     yaml_path = 'test/pvbyaml/temp.yaml'
-    # yaml_path = "/mnt/iag/wmflow/zhangjiahao/241120_1951_rm_dup_and_to_dict.yaml"
     yaml_dict = load_yaml(yaml_path)
     # yaml_dict = filter_yaml_dict(yaml_dict)
-    # yaml_dict = {list(yaml_dict.keys())[0]: yaml_dict[list(yaml_dict.keys())[0]]}
 
     root_path = "/data/pvbconverter_test"
     aoss_path = '/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf'
@@ -438,28 +372,17 @@ if __name__ == "__main__":
     client = WarpedClient(aoss_path)
     dest_path = "/pvb_20241127"
 
-    vehicle_wlh_dict = {
-        "A02-548": [1.842, 4.928, 1.528],
-        "A02-528": [1.842, 4.928, 1.528],
-        "A02-048": [1.842, 4.928, 1.528],
-        "default": [1.842, 4.928, 1.528]
-    }
+    vehicle_wlh_dict = {"A02-548": [1.842, 4.928, 1.528], "A02-528": [1.842, 4.928, 1.528], "A02-048": [1.842, 4.928, 1.528], "default": [1.842, 4.928, 1.528]}
 
     save_path = os.path.join(root_path, "data")
     cmd_path = os.path.join(root_path, "cmd_case.jsonl")
     meta_cmd_path = os.path.join(root_path, "meta_cmds_case.jsonl")
 
-    # clip_i = 0
-
-    # for clip_data in tqdm(yaml_dict.values()):
-    #     process_one_scene(clip_data, vehicle_wlh_dict, dest_path, save_path, cmd_path,
-    #                       meta_cmd_path, client)
     pool = mp.Pool(16)
-    for res in tqdm(pool.imap_unordered(
-            process_one_scene,
-        [(clip_data, vehicle_wlh_dict, dest_path, save_path, cmd_path, meta_cmd_path, client)
-         for clip_data in yaml_dict.values()]),
-                    total=len(yaml_dict.values()),
-                    desc='Processing files'):
+    for res in tqdm(pool.imap_unordered(process_one_scene, \
+                                        [(clip_data, vehicle_wlh_dict, dest_path, \
+                                          save_path, cmd_path, meta_cmd_path, client) \
+                                        for clip_data in yaml_dict.values()]), \
+                                        total=len(yaml_dict.values()), desc='Processing files'):
         pass
     pool.close()
