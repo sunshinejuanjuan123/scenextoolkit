@@ -22,6 +22,8 @@ message EgoObjectState {
   VehicleLight ego_vehicle_light = 8; // Ego vehicle turn signal
   bool takeover = 9; // Ego driving mode: takeover | autonomous */
   double timestamp = 32; // interval/10: timestamp_seconds[timestamp*10]
+  GpsPoint gps_position = 101; // GPS position
+  Quaternion ego_orientation = 102; // Ego vehicle orientation
 }
 
 // Enumeration for coordinate systems
@@ -76,6 +78,8 @@ message ObjectState {
   Point position_from_ego = 14; // Relative position from ego vehicle
   Point velocity_from_ego = 15; // Relative velocity from ego vehicle
   double heading_from_ego = 16; // Heading angle from ego vehicle
+  string e2e_attributes = 101;
+  Quaternion quaternion = 102;
 }
 
 // Message for a track of an object with object type, states, and quality
@@ -138,6 +142,60 @@ message TrafficLightSchedule {
   int32 junction_id = 8;
 }
 
+// Enumeration for coordinate systems
+enum CoordinateReferenceSystem {
+    CRS_UNKNOWN = 0; // Unknown CRS
+    CRS_WGS84 = 1; // WGS84 CRS
+    CRS_GCJ02 = 2; // GCJ02 CRS
+    CRS_BD09 = 3; // BD09 CRS
+}
+
+message Intrinsic {
+    double fx = 1;
+    double fy = 2;
+    double cx = 3;
+    double cy = 4;
+    repeated double distortion = 5;
+}
+
+message Quaternion {
+    double w = 1;
+    double x = 2;
+    double y = 3;
+    double z = 4;
+}
+
+message Extrinsic {
+    Point translation = 1;
+    Quaternion quaternion = 2;
+}
+
+message Camera {
+    int camera_id = 1;
+    string camera_name = 2;
+    string camera_model = 3;
+    double width = 4;
+    double height = 5;
+    Intrinsic intrinsic = 6;
+    Extrinsic extrinsic = 7;
+}
+
+message Lidar {
+    int lidar_id = 1;
+    string lidar_name = 2;
+}
+
+message SensorData {
+    int sensor_id = 1;
+    string file_path = 2;
+}
+
+message SensorFrame {
+    int frame_id = 1;
+    repeated SensorData camera_data = 2;
+    repeated SensorData lidar_data = 3;
+}
+
 // Message for a scenario with tracks, dynamic map states, and other metadata
 message Scenario {
   string scenario_id = 1;
@@ -151,4 +209,9 @@ message Scenario {
   repeated double timestamps_seconds = 9; // Time stamps corresponding to the tracks
   repeated EgoObjectState ego_status = 10; // Ego vehicle status
   CoordinateSystem cordinate_system = 11; // Coordinate system in use
+  CoordinateReferenceSystem crs = 101; // Coordinate reference system in use
+  GpsPoint enu_origin = 102; // ENU origin
+  repeated Camera cameras = 103; // Cameras in the scenario
+  repeated Lidar lidars = 104; // LiDARs in the scenario
+  repeated SensorFrame sensor_frames = 105; // Sensor frames for the scenario
 }

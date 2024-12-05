@@ -10,7 +10,7 @@ class WarpedClient(Client):
 
     def get_text_file_by_s3_key(self, s3_path):
         """
-        Gets a text file from S3 and returns it as a StringIO object.
+        Gets a text file from S3 and returns it as a StringIO object in memory.
         for csv and jsonlines usage
         """
         return StringIO(self.get(s3_path).decode('utf-8'))

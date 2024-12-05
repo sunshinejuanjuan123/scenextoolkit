@@ -11,13 +11,16 @@ import os
 import numpy as np
 import pandas as pd
 
+from PIL import Image
+
 from scenextoolkit.utils.file_utils import load_jsonl, save_json
 from scenextoolkit.utils.time_utils import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
+from scenextoolkit.utils.proto_utils import get_params_from_intrinsic_matrix, get_extrinsics_params_from_matrix
 
-CAMERA_LIST = ["center_camera_fov30", "center_camera_fov120", "front_camera_fov195",\
-                "left_camera_fov195", "left_front_camera", "left_rear_camera",\
-                "rear_camera_fov195", "rear_camera", "right_camera_fov195",\
-                "right_front_camera", "right_rear_camera"]
+# CAMERA_LIST = ["center_camera_fov30", "center_camera_fov120", "front_camera_fov195",\
+#                 "left_camera_fov195", "left_front_camera", "left_rear_camera",\
+#                 "rear_camera_fov195", "rear_camera", "right_camera_fov195",\
+#                 "right_front_camera", "right_rear_camera"]
 
 VEHICLE_WLH_DICT = {"A02-548": [1.842, 4.928, 1.528], "A02-528": [1.842, 4.928, 1.528], \
                     "A02-048": [1.842, 4.928, 1.528], "default": [1.842, 4.928, 1.528]}
@@ -148,8 +151,26 @@ def convert_to_e2e_format(line_data, gps_info):
     return e2e_result
 
 
-def process_one_scene(csv_path, anno_path, save_path):
+def process_one_scene_papgt2uniscene(root_path):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
+    parser_path = os.path.join(root_path, "pilotGtParser")
+    pvb_path = os.path.join(root_path, "pvbGt")
+    csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+    anno_path = os.path.join(pvb_path, "gt.jsonl")
+    save_path = os.path.join(root_path, "e2e_data.json")
+
+    data_dict = {}
+    data_dict["scenario_id"] = root_path.split("/")[-1]
+    data_dict["sdc_track_index"] = 0
+    data_dict["data_source"] = "pvbGt"
+    data_dict["cordinate_system"] = 1  # enu
+    data_dict["crs"] = 1  # WGS84
+    data_dict["tracks"] = {}
+    data_dict["ego_status"] = []
+    data_dict["timestamps_seconds"] = []
+    data_dict["sensor_frames"] = []
+
+    init = False
 
     csv_data = pd.read_csv(csv_path)
     anno_gts = load_jsonl(anno_path)
@@ -176,29 +197,55 @@ def process_one_scene(csv_path, anno_path, save_path):
         if abs(gps_enu_velocity[0] - line_enu_velocity[0]) > 1 or abs(gps_enu_velocity[1] - line_enu_velocity[1]) > 1:
             continue
 
-        # 解析 meta_json数据
-        e2e_frame_json = convert_to_e2e_format(frame_data, gps_data)
+        if not init:
+            # 使用第一帧信息进行初始化
+            init = True
+            data_dict["enu_origin"] = gps_data["llh"]
+            # 相机外参使用自车坐标系而不是相机坐标系
+            data_dict["cameras"] = {}
+            for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
+                cam_dict = {}
+                cam_dict["camera_id"] = i
+                cam_dict["camera_name"] = cam_name
+                cam_dict["camera_model"] = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
+                img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
+                cam_dict["width"] = img.size[0]
+                cam_dict["height"] = img.size[1]
+                cam_dict["intrinsic"] = get_params_from_intrinsic_matrix(cam_info["camera_intrinsic"])
+                cam_dict["intrinsic"]["distortion"] = np.array(cam_info["camera_dist"]).flatten().tolist()
+                # pvb world2cam => cam2world under cam => cam2world under ego
+                extrinsics = np.identity(4)
+                cam_info["extrinsic"] = np.array(cam_info["extrinsic"])
+                cam_info["extrinsic"] = np.linalg.inv(cam_info["extrinsic"])
+                extrinsics[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam_info["extrinsic"][:3, :3]
+                extrinsics[:3, 3] = cam_info["extrinsic"][:3, 3]
+                cam_dict["extrinsic"] = get_extrinsics_params_from_matrix(extrinsics)
+                # cam_dict["extrinsic_matrix"] = extrinsics.tolist()
+                data_dict["cameras"][cam_name] = cam_dict
+            # process lidar
+            data_dict["lidars"] = {}
+            for i, (lidar_name, lidar_info) in enumerate(frame_data["sensors"]["lidar"].items()):
+                lidar_dict = {}
+                lidar_dict["lidar_id"] = i
+                lidar_dict["lidar_name"] = lidar_name
+                data_dict["lidars"][lidar_name] = lidar_dict
 
-        # 存储 meta_json  通过aoss_client存储
-        if e2e_frame_json is None:
-            continue
+    data_dict["cameras"] = list(data_dict["cameras"].values())
+    data_dict["lidars"] = list(data_dict["lidars"].values())
+    data_dict["tracks"] = list(data_dict["tracks"].values())
 
-        save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
-        if not os.path.exists(save_clip_path):
-            os.makedirs(save_clip_path)
-
-        # save ese_frame_json into temp_dir
-        frame_tmp_path = os.path.join(save_clip_path, f"{e2e_frame_json['meta_info']['timestamp']}.json")
-
-        save_json(frame_tmp_path, e2e_frame_json)
+    save_json(save_path, data_dict)
 
 
 if __name__ == "__main__":
 
     root_path = "/data/pvbconverter_test/uniscene"
 
-    save_path = os.path.join(root_path, "data")
-    csv_path = os.path.join(root_path, "bynav_inspva.csv")
-    anno_path = os.path.join(root_path, "gt.jsonl")
+    # sequential processing for testing
 
-    process_one_scene(csv_path, anno_path, save_path)
+    for case in os.listdir(root_path):
+        if os.path.isdir(os.path.join(root_path, case)):
+
+            print("Processing:", case)
+
+            process_one_scene_papgt2uniscene(os.path.join(root_path, case))
