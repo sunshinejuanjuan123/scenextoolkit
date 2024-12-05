@@ -19,22 +19,12 @@ import os
 import numpy as np
 import pandas as pd
 
-from scenextoolkit.utils.file import load_jsonl, save_json
+from scenextoolkit.utils.file_utils import load_jsonl, save_json
 from scenextoolkit.utils.time_utils import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
 
+CAMERA_LIST = ["center_camera_fov30", "center_camera_fov120", "front_camera_fov195", "left_camera_fov195", "left_front_camera", "left_rear_camera", "rear_camera_fov195", "rear_camera", "right_camera_fov195", "right_front_camera", "right_rear_camera"]
 
-CAMERA_LIST = [
-    "center_camera_fov30", "center_camera_fov120", "front_camera_fov195", "left_camera_fov195",
-    "left_front_camera", "left_rear_camera", "rear_camera_fov195", "rear_camera",
-    "right_camera_fov195", "right_front_camera", "right_rear_camera"
-]
-
-VEHICLE_WLH_DICT = {
-    "A02-548": [1.842, 4.928, 1.528],
-    "A02-528": [1.842, 4.928, 1.528],
-    "A02-048": [1.842, 4.928, 1.528],
-    "default": [1.842, 4.928, 1.528]
-}
+VEHICLE_WLH_DICT = {"A02-548": [1.842, 4.928, 1.528], "A02-528": [1.842, 4.928, 1.528], "A02-048": [1.842, 4.928, 1.528], "default": [1.842, 4.928, 1.528]}
 
 
 def calculate_body_velocity(global_velocity, roll, pitch, yaw):
@@ -139,41 +129,21 @@ def convert_to_e2e_format(line_data, gps_info):
             "scene_name": f"{timmestamp_str}_shanghai_{line_data['vehicle_id']}"
         },
         "detection_info": {
-            "gt_boxes":
-            [[*obj_dict["bbox3d"][:6], obj_dict["bbox3d"][-1]]
-                for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "gt_names":
-            [obj_dict["label"]
-                for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "gt_velocity": [obj_dict["velocity"]
-                            for obj_dict in line_data["Objects"]] if line_data["Objects"]
-            is not None else [] if line_data["Objects"] is not None else [],
-            "gt_inds":
-            [obj_dict["id"]
-                for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "visible":
-            [not obj_dict["attribute"]["SHIELD"]
-                for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "attributes":
-            [obj_dict["attribute"]
-                for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+            "gt_boxes": [[*obj_dict["bbox3d"][:6], obj_dict["bbox3d"][-1]] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+            "gt_names": [obj_dict["label"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+            "gt_velocity": [obj_dict["velocity"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [] if line_data["Objects"] is not None else [],
+            "gt_inds": [obj_dict["id"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+            "visible": [not obj_dict["attribute"]["SHIELD"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
+            "attributes": [obj_dict["attribute"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
         },
         "ego": {
-            "sdc_wlh":
-            VEHICLE_WLH_DICT[line_data["vehicle_id"]]
-            if line_data["vehicle_id"] in VEHICLE_WLH_DICT else VEHICLE_WLH_DICT["default"],
-            "sdc_velocity":
-            gps_info["velocity"],
-            "sdc_acceleration":
-            None,
-            "sdc_angularVelocity":
-            None,
-            "sdc_throttle":
-            None,
-            "sdc_brake":
-            None,
-            "sdc_steer":
-            None
+            "sdc_wlh": VEHICLE_WLH_DICT[line_data["vehicle_id"]] if line_data["vehicle_id"] in VEHICLE_WLH_DICT else VEHICLE_WLH_DICT["default"],
+            "sdc_velocity": gps_info["velocity"],
+            "sdc_acceleration": None,
+            "sdc_angularVelocity": None,
+            "sdc_throttle": None,
+            "sdc_brake": None,
+            "sdc_steer": None
         },
         "mapping": {},
         "scene_tags": None,
@@ -232,7 +202,7 @@ def process_one_scene(csv_path, anno_path, save_path):
         if e2e_frame_json is None:
             continue
 
-        save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"],  e2e_frame_json["meta_info"]["case_name"])
+        save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
         if not os.path.exists(save_clip_path):
             os.makedirs(save_clip_path)
 

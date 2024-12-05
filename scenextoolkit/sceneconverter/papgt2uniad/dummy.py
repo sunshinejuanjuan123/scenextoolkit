@@ -251,7 +251,7 @@ def load_intrinsic(client, s3Root, sensor):
     return data[list(data.keys())[0]]["param"]["cam_K"]["data"], data[list(data.keys())[0]]["param"]["cam_dist"]["data"]
 
 
-def process_one_scene(args):
+def process_one_scene(args, download_file=False):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
     # 生成 clip_path
     clip_data, vehicle_wlh_dict, dest_dir_path, save_path, cmd_path, meta_cmd_path, client = args
@@ -296,7 +296,8 @@ def process_one_scene(args):
         first = True
 
         # download clipmap
-        client.download_file(os.path.join(s3Root, "clip_hdmap.json"), os.path.join(save_path, "../clipmap", anno_gts[0]["case_name"] + ".json"))
+        if client.contains(os.path.join(s3Root, "clip_hdmap.json")):
+            client.download_file(os.path.join(s3Root, "clip_hdmap.json"), os.path.join(save_path, "../clipmap", anno_gts[0]["case_name"] + ".json"))
 
         for frame_i, frame_data in enumerate(anno_gts):
             timestamp = int(frame_data["timestamp"] / 1e6)
@@ -323,7 +324,7 @@ def process_one_scene(args):
                 # 创建 clip path for dest path
                 dest_clip_path = os.path.join(dest_dir_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
 
-                save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"])
+                save_clip_path = os.path.join(save_path, e2e_frame_json["meta_info"]["vehicle_id"], e2e_frame_json["meta_info"]["case_name"], "meta_json")
                 if not os.path.exists(save_clip_path):
                     os.makedirs(save_clip_path)
                 first = False
@@ -333,17 +334,17 @@ def process_one_scene(args):
             with open(frame_tmp_path, 'w') as f:
                 json.dump(e2e_frame_json, f, indent=4)
             # 存储到 aoss
-            dest_path = os.path.join(dest_clip_path, "meta_json", f"{e2e_frame_json['meta_info']['timestamp']}.json")
+            dest_path = os.path.join(save_clip_path, "meta_json", f"{e2e_frame_json['meta_info']['timestamp']}.json")
 
             dest_temp = template.format(ak=dest_ak, sk=dest_sk, bucket=dest_bucket, IP=dest_IP, path=dest_path)
             cmd = f"{ads_path} --threads {threads_num} {ads_signal} {frame_tmp_path} {dest_temp}"
             # print(cmd)
-            save_line_to_jsonl(meta_cmd_path, cmd)
+            # save_line_to_jsonl(meta_cmd_path, cmd)
 
             # 存储 imgs + lidar
             for src_rel_path, dest_rel_path in sensor_path_dict.items():
                 src_path = os.path.join(clip_path, src_rel_path).replace("ad_system_common_auto:s3://sdc3-gt-label-2", "")
-                dest_path = os.path.join(dest_clip_path, dest_rel_path)
+                dest_path = os.path.join(save_clip_path, "../", dest_rel_path)
 
                 src_temp = template.format(ak=src_ak, sk=src_sk, bucket=src_bucket, IP=src_IP, path=src_path)
                 dest_temp = template.format(ak=dest_ak, sk=dest_sk, bucket=dest_bucket, IP=dest_IP, path=dest_path)
@@ -351,7 +352,10 @@ def process_one_scene(args):
                 cmd = f"{ads_path} --threads {threads_num} {ads_signal} {src_temp} {dest_temp}"
                 a = os.path.join(clip_path, src_rel_path).replace("ad_system_common_auto", "ad_system_common")
                 b = f"./{dest_path}"
-                save_line_to_jsonl(cmd_path, f"{a} {b}")
+                # save_line_to_jsonl(cmd_path, f"{a} {b}")
+                os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+                if download_file:
+                    client.download_file(src_path, dest_path)
 
     except Exception as e:
         print(e)
@@ -362,11 +366,14 @@ def process_one_scene(args):
 
 if __name__ == "__main__":
 
-    yaml_path = 'test/pvbyaml/temp.yaml'
-    yaml_dict = load_yaml(yaml_path)
-    # yaml_dict = filter_yaml_dict(yaml_dict)
+    # yaml_path = 'test/pvbyaml/temp.yaml'
+    # yaml_dict = load_yaml(yaml_path)
+    # # yaml_dict = filter_yaml_dict(yaml_dict)
 
-    root_path = "/data/pvbconverter_test"
+    json_path = 'test/pvbjsonl/商汤地图上海临港.jsonl'
+    yaml_dict = {i: data for i, data in enumerate(load_jsonl(json_path))}
+
+    root_path = "/data/pvbconverter_full"
     aoss_path = '/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf'
 
     client = WarpedClient(aoss_path)
