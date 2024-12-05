@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package uniscene;
+
+enum VehicleLight {
+  VehicleLight_UNKNOWN = 0; // Unknown vehicle light state
+  VehicleLight_TURN_LEFT = 1; // Turn left signal on
+  VehicleLight_Turn_RIGHT = 2; // Turn right signal on
+  VehicleLight_HAZARD = 3; // Hazard lights on
+  VehicleLight_BRAKE = 4; // Brake lights on
+}
+
+// Message defining the state of the ego vehicle
+message EgoObjectState {
+  double steer_angle = 1; // Steering information
+  double throttle = 2; // Throttle information
+  double brake = 3; // Braking information
+  Point ego_position = 4; // Ego vehicle position
+  Point ego_velocity = 5; // Ego vehicle velocity
+  Point ego_acceleration = 6; // Ego vehicle acceleration
+  int32 gear = 7; // Gear information
+  VehicleLight ego_vehicle_light = 8; // Ego vehicle turn signal
+  bool takeover = 9; // Ego driving mode: takeover | autonomous */
+  double timestamp = 32; // interval/10: timestamp_seconds[timestamp*10]
+}
+
+// Enumeration for coordinate systems
+enum CoordinateSystem {
+  Coordinate_UNKNOWN = 0; // Unknown coordinate system
+  Coordinate_ENU = 1; // ENU coordinate system
+  Coordinate_GPS = 2; // GPS coordinate system
+  Coordinate_Other = 3; // Other coordinate systems
+}
+
+// Message for GPS point with longitude, latitude, and elevation
+message GpsPoint {
+  double longitude = 1; // Longitude
+  double latitude = 2; // Latitude
+  double elevation = 3; // Elevation
+}
+
+// Message for vehicle door status
+message VehicleDoorStatus {
+  bool left_door = 1; // Left door closed status
+  bool right_door = 2; // Right door closed status
+}
+
+// Message for a point in 3D space
+message Point {
+  double x = 1;
+  double y = 2;
+  double z = 3;
+}
+
+// Message for object state with timestamp, position, dimensions, and orientation
+message ObjectState {
+  double timestamp = 1;
+
+  double center_x = 2;
+  double center_y = 3;
+  double center_z = 4;
+
+  float length = 5;
+  float width = 6;
+  float height = 7;
+
+  float heading = 8; // Heading angle in radians, normalized to [-pi, pi)
+
+  float velocity_x = 9;
+  float velocity_y = 10;
+
+  float acceleration_x = 11;
+  float acceleration_y = 12;
+
+  bool valid = 13;
+  Point position_from_ego = 14; // Relative position from ego vehicle
+  Point velocity_from_ego = 15; // Relative velocity from ego vehicle
+  double heading_from_ego = 16; // Heading angle from ego vehicle
+}
+
+// Message for a track of an object with object type, states, and quality
+message Track {
+  enum ObjectType {
+    TYPE_UNSET = 0; // Invalid state, indicates an error
+    TYPE_VEHICLE = 1;
+    TYPE_PEDESTRIAN = 2;
+    TYPE_CYCLIST = 3;
+    TYPE_OTHER = 4;
+    TYPE_TRUCK = 5;
+    TYPE_OBSTACLE = 6;
+  }
+
+  enum DataQuality {
+    QUALITY_UNKNOWN = 0; // Not set, default value
+    LOW = 1; // Low quality感知agent
+    MEDIUM = 2; // Medium quality, can be used as environmental vehicle
+    HIGH = 3; // High quality vehicle, used for multi-vehicle prediction
+    KEY_VEH = 4; // Key vehicle, primarily in motion
+  }
+
+  int32 object_id = 1; // Unique ID for the tracked object
+  ObjectType object_type = 2; // Type of the tracked object
+  repeated ObjectState object_states = 3; // Object states including 3D bounding box and velocity
+  DataQuality agent_quality = 4; // Agent quality
+  Point destination = 5; // Destination point
+  repeated string roads_on_route = 6; // Lane IDs on the route
+  VehicleLight vehicle_light_statu = 7; // Vehicle light status
+  VehicleDoorStatus vehicle_door_statu = 8; // Vehicle door status
+}
+
+// Message for traffic light schedule with lane information and timing
+message TrafficLightSchedule {
+  enum LightState {
+    LIGHT_STATE_UNKNOWN = 0;
+    GREEN = 1;
+    YELLOW = 2;
+    RED = 3;
+    GREEN_FLASH = 4;
+    YELLOW_FLASH = 5;
+    RED_FLASH = 6;
+  }
+
+  message LaneInfo {
+    string lane_id = 1;
+    GpsPoint lane_geo_position = 2;
+    Point lane_position = 3;
+  }
+
+  string light_id = 1;
+  LaneInfo from_lane_info = 2;
+  LaneInfo to_lane_info = 3;
+
+  repeated double start_time = 4;
+  repeated double end_time = 5;
+
+  repeated LightState light_state = 6; // Traffic light color
+  int32 light_type = 7; // Traffic light corresponding turn type, represented in bits
+  int32 junction_id = 8;
+}
+
+// Message for a scenario with tracks, dynamic map states, and other metadata
+message Scenario {
+  string scenario_id = 1;
+  repeated Track tracks = 2;
+  int32 sdc_track_index = 3;
+  repeated int32 tracks_to_predict = 4;
+  repeated int32 objects_of_interest = 5; // Focused vehicle IDs, optional
+  string city = 6;
+  repeated TrafficLightSchedule dynamic_map_states = 7;
+  string data_source = 8; // Source of data: nuplan, argovis, waymo, senseauto
+  repeated double timestamps_seconds = 9; // Time stamps corresponding to the tracks
+  repeated EgoObjectState ego_status = 10; // Ego vehicle status
+  CoordinateSystem cordinate_system = 11; // Coordinate system in use
+}
