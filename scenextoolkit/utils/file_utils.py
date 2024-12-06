@@ -40,3 +40,12 @@ def get_yaml_dict_from_json(json_path: str) -> dict:
     casename = os.path.splitext(os.path.basename(json_path))[0]
     data = load_json(json_path)
     return {casename: data}
+
+
+def load_dict_data(data_path: str) -> list:
+    if data_path.endswith('.json'):
+        return list(load_yaml(data_path))
+    elif data_path.endswith('.yaml'):
+        return list(load_yaml(data_path).values())
+    elif data_path.endswith('.jsonl'):
+        return load_jsonl(data_path)

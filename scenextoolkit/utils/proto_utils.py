@@ -1,7 +1,8 @@
 from scipy.spatial.transform import Rotation as R
+from enum import Enum
 
 
-def get_extrinsics_params_from_matrix(matrix):
+def pvb_extrinsics_matrix_to_params(matrix):
     """
     Returns the quaternion from a rotation matrix.
     """
@@ -12,7 +13,7 @@ def get_extrinsics_params_from_matrix(matrix):
             'translation': {'x': translation[0], 'y': translation[1], 'z': translation[2]}}
 
 
-def get_params_from_intrinsic_matrix(intrinsic_matrix):
+def pvb_intrinsics_matrix_to_params(intrinsic_matrix):
     """
     Returns the parameters from an intrinsic matrix.
     """
@@ -21,3 +22,37 @@ def get_params_from_intrinsic_matrix(intrinsic_matrix):
     fy = intrinsic_matrix[1][1]
     cy = intrinsic_matrix[1][2]
     return {'fx': fx, 'fy': fy, 'cx': cx, 'cy': cy}
+
+
+class ObjectType(Enum):
+    TYPE_UNSET = 0  # Invalid state, indicates an error
+    TYPE_VEHICLE = 1
+    TYPE_PEDESTRIAN = 2
+    TYPE_CYCLIST = 3
+    TYPE_OTHER = 4
+    TYPE_TRUCK = 5
+    TYPE_OBSTACLE = 6
+
+
+def pvb_label_to_type(label):
+    label = label.lower()
+    if "pedestrian" in label:
+        return ObjectType.TYPE_PEDESTRIAN
+    elif "cycl" in label:
+        return ObjectType.TYPE_CYCLIST
+    elif "truck" in label:
+        return ObjectType.TYPE_TRUCK
+    elif "vehicle" in label:
+        return ObjectType.TYPE_VEHICLE
+    elif "obstacle" in label:
+        return ObjectType.TYPE_OBSTACLE
+    else:
+        return ObjectType.TYPE_OTHER
+
+
+def list_to_point(point):
+    return {'x': point[0], 'y': point[1], 'z': point[2]}
+
+
+def list_to_quaternion(quaternion):
+    return {'w': quaternion[0], 'x': quaternion[1], 'y': quaternion[2], 'z': quaternion[3]}

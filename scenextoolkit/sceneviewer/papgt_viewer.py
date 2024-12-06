@@ -26,11 +26,7 @@ class PAPGTViewer:
     BACKGROUD_COLOR = 'w'
     LANE_LINE_COLOR = 'k'
 
-    def __init__(self,
-                 inspva_path: str,
-                 gt_label_path: str,
-                 hdmap_path: str
-                 ) -> None:
+    def __init__(self, inspva_path: str, gt_label_path: str, hdmap_path: str) -> None:
 
         self.inspva: pd.DataFrame = self._load_csv(inspva_path)
 
@@ -99,13 +95,14 @@ class PAPGTViewer:
 
         # 绘制速度方向箭头，起点为中心点
         self.ax.arrow(
-            0, 0,  # 箭头起点：矩形中心
-            ego_v_x, ego_v_y,              # 箭头方向
+            0,
+            0,  # 箭头起点：矩形中心
+            ego_v_x,
+            ego_v_y,  # 箭头方向
             color='red',
             head_width=0.5,
             head_length=1.0,
-            length_includes_head=True
-        )
+            length_includes_head=True)
 
         for obj in self.gt_label[frame_idx]["Objects"]:
             bbox = obj["bbox3d"]
@@ -124,18 +121,12 @@ class PAPGTViewer:
             center_y = y
 
             # 计算矩形的四个角点（XY平面投影）
-            corners = np.array([
-                [x - length / 2, y - width / 2],
-                [x + length / 2, y - width / 2],
-                [x + length / 2, y + width / 2],
-                [x - length / 2, y + width / 2]
-            ])
+            corners = np.array([[x - length / 2, y - width / 2], [x + length / 2, y - width / 2], [x + length / 2, y + width / 2], [x - length / 2, y + width / 2]])
 
             # 创建旋转矩阵（绕Z轴旋转）
             cos_theta = np.cos(rotation_z)
             sin_theta = np.sin(rotation_z)
-            rotation_matrix = np.array([[cos_theta, -sin_theta],
-                                        [sin_theta, cos_theta]])
+            rotation_matrix = np.array([[cos_theta, -sin_theta], [sin_theta, cos_theta]])
 
             # rotated_point = np.dot(rotation_matrix, (vx, vy))
             # vx, vy = rotated_point[:2]
@@ -159,13 +150,14 @@ class PAPGTViewer:
 
             # 绘制速度方向箭头，起点为中心点
             self.ax.arrow(
-                center_x, center_y,  # 箭头起点：矩形中心
-                vx, vy,              # 箭头方向
+                center_x,
+                center_y,  # 箭头起点：矩形中心
+                vx,
+                vy,  # 箭头方向
                 color='green',
                 head_width=0.5,
                 head_length=1.0,
-                length_includes_head=True
-            )
+                length_includes_head=True)
 
     def _find_nearest_time_data_ns(self, target_ns: int):
         """
@@ -188,12 +180,7 @@ class PAPGTViewer:
 
         # 提取最近的时间点数据
         nearest_row = self.inspva.loc[nearest_index]
-        return {
-            'time': nearest_row['gps_time'],
-            'lat': nearest_row['lat(deg)'],
-            'log': nearest_row['log(deg)'],
-            'yaw': nearest_row['yaw(rad)']
-        }
+        return {'time': nearest_row['gps_time'], 'lat': nearest_row['lat(deg)'], 'log': nearest_row['log(deg)'], 'yaw': nearest_row['yaw(rad)']}
 
     @staticmethod
     def _load_jsonlines(file_path: str):
@@ -261,9 +248,13 @@ if __name__ == '__main__':
         folder = '/data/e2e/daytime_urban_sample00000'
         folder = '/data/e2e/daytime_junction_sample00000'
 
-    inspva_path = os.path.join(folder, 'bynav_inspva.csv')
-    gt_label_path = os.path.join(folder, 'gt.jsonl')
-    hdmap_path = os.path.join(folder, 'clip_hdmap.json')
+    # inspva_path = os.path.join(folder, 'bynav_inspva.csv')
+    # gt_label_path = os.path.join(folder, 'gt.jsonl')
+    # hdmap_path = os.path.join(folder, 'clip_hdmap.json')
+
+    inspva_path = os.path.join(folder, 'pilotGtParser', 'ved', 'bynav_inspva.csv')
+    gt_label_path = os.path.join(folder, 'pvbGt', 'gt.jsonl')
+    hdmap_path = os.path.join(folder, 'pilotGtParser', 'clip_hdmap.json')
 
     viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
     viewer.run()

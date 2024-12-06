@@ -192,8 +192,9 @@ message SensorData {
 
 message SensorFrame {
     int frame_id = 1;
-    repeated SensorData camera_data = 2;
-    repeated SensorData lidar_data = 3;
+    double timestamp = 2;
+    repeated SensorData camera_data = 3;
+    repeated SensorData lidar_data = 4;
 }
 
 // Message for a scenario with tracks, dynamic map states, and other metadata

@@ -10,20 +10,16 @@
 import os
 import numpy as np
 import pandas as pd
-
+from enum import Enum
 from PIL import Image
+from scipy.spatial.transform import Rotation
+import json
 
-from scenextoolkit.utils.file_utils import load_jsonl, save_json
+from scenextoolkit.utils.file_utils import load_jsonl, save_json, load_json
 from scenextoolkit.utils.time_utils import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
-from scenextoolkit.utils.proto_utils import get_params_from_intrinsic_matrix, get_extrinsics_params_from_matrix
-
-# CAMERA_LIST = ["center_camera_fov30", "center_camera_fov120", "front_camera_fov195",\
-#                 "left_camera_fov195", "left_front_camera", "left_rear_camera",\
-#                 "rear_camera_fov195", "rear_camera", "right_camera_fov195",\
-#                 "right_front_camera", "right_rear_camera"]
-
-VEHICLE_WLH_DICT = {"A02-548": [1.842, 4.928, 1.528], "A02-528": [1.842, 4.928, 1.528], \
-                    "A02-048": [1.842, 4.928, 1.528], "default": [1.842, 4.928, 1.528]}
+from scenextoolkit.utils.proto_utils import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
+from scenextoolkit.config.sceneconverter_config import papgt2uniscene_conf
+from mapxtoolkit.utils.transform import Transform
 
 
 def calculate_body_velocity(global_velocity, roll, pitch, yaw):
@@ -72,7 +68,7 @@ def parser_ego_state_fro_csv(csv_data):
         velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
 
         result[timestammp] = {
-            "llh": list(llh),
+            "llh": Transform().WGS2GCJ(list(llh)),
             "velocity": list(velocity),  # 无需转换
             "enu_velocity": list(enu_velocity),  # 无需转换
             "pose": list(rpy)
@@ -80,75 +76,149 @@ def parser_ego_state_fro_csv(csv_data):
     return result
 
 
-def convert_to_e2e_format(line_data, gps_info):
-    """将line_data 转换成 e2e的格式, 并加入 gps_info,
-    同时获取 所有sensors存储位置（方便存储）
-    bbox_index: 记录每一个bbox对应的 number index
-    """
+def papgt_sensor_info_init(data_dict, pvb_path, frame_data):
 
-    timmestamp_str = get_datetime_from_mstimestamp(int(line_data["timestamp"] / 1e6))
-    camera_list = list(line_data["sensors"]["cameras"].keys())
-    lidar_list = list(line_data["sensors"]["lidar"].keys())
+    # 相机外参使用自车坐标系而不是相机坐标系
+    data_dict["cameras"] = {}
+    for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
+        cam_dict = {}
+        cam_dict["camera_id"] = i
+        cam_dict["camera_name"] = cam_name
+        cam_dict["camera_model"] = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
+        img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
+        cam_dict["width"] = img.size[0]
+        cam_dict["height"] = img.size[1]
+        cam_dict["intrinsic"] = pvb_intrinsics_matrix_to_params(cam_info["camera_intrinsic"])
+        cam_dict["intrinsic"]["distortion"] = np.array(cam_info["camera_dist"]).flatten().tolist()
+        # pvb world2cam => cam2world under cam => cam2world under ego
+        extrinsics = np.identity(4)
+        cam_info["extrinsic"] = np.array(cam_info["extrinsic"])
+        cam_info["extrinsic"] = np.linalg.inv(cam_info["extrinsic"])
+        extrinsics[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam_info["extrinsic"][:3, :3]
+        extrinsics[:3, 3] = cam_info["extrinsic"][:3, 3]
+        cam_dict["extrinsic"] = pvb_extrinsics_matrix_to_params(extrinsics)
+        # cam_dict["extrinsic_matrix"] = extrinsics.tolist()
+        data_dict["cameras"][cam_name] = cam_dict
 
-    e2e_result = {
-        "meta_info": {
-            "sensor2lidar": {
-                cam: np.linalg.inv(line_data["sensors"]["cameras"][cam]["extrinsic"]).tolist()
-                for cam in camera_list
-            },
-            "sensor2img": {
-                cam: line_data["sensors"]["cameras"][cam]["camera_intrinsic"]
-                for cam in camera_list
-            },
-            "cam_path": {
-                cam: os.path.join("parsed_data", "cameras", cam, timmestamp_str + ".jpg")
-                for cam in camera_list
-            },
-            "lidar_path": {
-                lidar: os.path.join("parsed_data", "lidars", lidar, timmestamp_str + ".pcd")
-                for lidar in lidar_list
-            },
-            "timestamp": timmestamp_str,
-            "ex2ey": np.identity(4).tolist(),
-            "ego2lidar": np.identity(4).tolist(),
-            "lidar2global": line_data["ego2global_transformation_matrix"],
-            "vehicle_id": line_data["vehicle_id"],
-            "case_name": line_data["case_name"],
-            "lidar_pose": [*gps_info["llh"], *gps_info["pose"]],
-            "scene_name": f"{timmestamp_str}_shanghai_{line_data['vehicle_id']}"
-        },
-        "detection_info": {
-            "gt_boxes": [[*obj_dict["bbox3d"][:6], obj_dict["bbox3d"][-1]] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "gt_names": [obj_dict["label"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "gt_velocity": [obj_dict["velocity"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [] if line_data["Objects"] is not None else [],
-            "gt_inds": [obj_dict["id"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "visible": [not obj_dict["attribute"]["SHIELD"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-            "attributes": [obj_dict["attribute"] for obj_dict in line_data["Objects"]] if line_data["Objects"] is not None else [],
-        },
-        "ego": {
-            "sdc_wlh": VEHICLE_WLH_DICT[line_data["vehicle_id"]] if line_data["vehicle_id"] in VEHICLE_WLH_DICT else VEHICLE_WLH_DICT["default"],
-            "sdc_velocity": gps_info["velocity"],
-            "sdc_acceleration": None,
-            "sdc_angularVelocity": None,
-            "sdc_throttle": None,
-            "sdc_brake": None,
-            "sdc_steer": None
-        },
-        "mapping": {},
-        "scene_tags": None,
-    }
+    # process lidar
+    data_dict["lidars"] = {}
+    for i, (lidar_name, lidar_info) in enumerate(frame_data["sensors"]["lidar"].items()):
+        lidar_dict = {}
+        lidar_dict["lidar_id"] = i
+        lidar_dict["lidar_name"] = lidar_name
+        data_dict["lidars"][lidar_name] = lidar_dict
 
-    # sensor_path_dict = {}  # 从 原始路径 到 存储路径的映射  （都是相对路径）
+    return data_dict
 
-    # for cam in camera_list:
-    #     src_path = line_data["sensors"]["cameras"][cam]["data_path"]
-    #     sensor_path_dict[src_path] = e2e_result["meta_info"]["cam_path"][cam]
 
-    # for lidar in lidar_list:
-    #     src_path = line_data["sensors"]["lidar"][lidar]["data_path"]
-    #     sensor_path_dict[src_path] = e2e_result["meta_info"]["lidar_path"][lidar]
+def papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni):
+    """将传感器数据从frame_data中提取出来"""
+    sensor_frame = {}
+    sensor_frame["frame_id"] = sensor_frame_id
+    sensor_frame_id += 1
+    sensor_frame["timestamp"] = timestamp_uni
+    sensor_frame["camera_data"] = []
+    for cam in frame_data["sensors"]["cameras"].keys():
+        sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"], \
+                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"])})
+    sensor_frame["lidar_data"] = []
+    for lidar in frame_data["sensors"]["lidar"].keys():
+        sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"], \
+                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["lidar"][lidar]["data_path"])})
+    data_dict["sensor_frames"].append(sensor_frame)
 
-    return e2e_result
+
+def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t):
+    """处理自车及交通流数据"""
+    # update ego信息
+    ego_frame = {}
+    ego_frame["ego_position"] = list_to_point(t.LLH2ENU(gps_data["llh"]))
+    ego_frame["ego_velocity"] = list_to_point(gps_data["enu_velocity"])
+    ego_frame["ego_acceleration"] = list_to_point(np.zeros(3))
+    ego_frame["timestamp"] = timestamp_uni
+    ego_frame["gps_position"] = list_to_point(gps_data["llh"])
+    ego_frame["ego_orientation"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
+    data_dict["ego_status"].append(ego_frame)
+
+    ego_position = t.LLH2ENU(gps_data["llh"])
+    ego_velocity = np.array(gps_data["enu_velocity"])
+    ego_quaternion = Rotation.from_euler("xyz", gps_data["pose"], False).as_quat()
+
+    ego_matrix = np.identity(4)
+    ego_matrix[:3, 3] = ego_position
+    ego_matrix[:3, :3] = Rotation.from_quat(ego_quaternion).as_matrix()
+
+    obj_frame = {}
+    obj_frame["timestamp"] = timestamp_uni
+    obj_frame["center_x"] = ego_position[0]
+    obj_frame["center_y"] = ego_position[1]
+    obj_frame["center_z"] = ego_position[2]
+    obj_frame["length"] = papgt2uniscene_conf.sdc_wlh[1]
+    obj_frame["width"] = papgt2uniscene_conf.sdc_wlh[0]
+    obj_frame["height"] = papgt2uniscene_conf.sdc_wlh[2]
+    obj_frame["heading"] = gps_data["pose"][2]
+    obj_frame["velocity_x"] = ego_velocity[0]
+    obj_frame["velocity_y"] = ego_velocity[1]
+    obj_frame["acceleration_x"] = 0
+    obj_frame["acceleration_y"] = 0
+    obj_frame["valid"] = True
+    obj_frame["position_from_ego"] = list_to_point(np.zeros(3))
+    obj_frame["velocity_from_ego"] = list_to_point(np.zeros(3))
+    obj_frame["heading_from_ego"] = 0
+    obj_frame["e2e_attributes"] = ""
+    obj_frame["quaternion"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
+
+    data_dict["tracks"][sdc_track_index]["object_states"].append(obj_frame)
+
+    # update 环境车信息
+    for obj in frame_data["Objects"]:
+        if not obj["id"] in data_dict["tracks"]:
+            object_type = obj["label"]
+            data_dict["tracks"][obj["id"]] = {"object_id": obj["id"], "object_states": [], \
+                                                    "object_type": pvb_label_to_type(object_type).value, \
+                                                    "agent_quality": papgt2uniscene_conf.agent_quality, \
+                                                    "roads_on_route": []
+                                                    }
+
+        px, py, pz, l, w, h, er, ep, ey = obj["bbox3d"]
+        obj_velocity_odom = obj["velocity"]
+        obj_velocity = np.dot(ego_matrix[:3, :3], obj_velocity_odom)
+        obj_matrix_odom = np.identity(4)
+        obj_matrix_odom[:3, 3] = [px, py, pz]
+        obj_matrix_odom[:3, :3] = Rotation.from_euler("xyz", [er, ep, ey], False).as_matrix()
+        obj_matrix = np.dot(ego_matrix, obj_matrix_odom)
+        px, py, pz = obj_matrix[:3, 3]
+        er, ep, ey = Rotation.from_matrix(obj_matrix[:3, :3]).as_euler("xyz", False)
+        l, w, h = l, w, h
+        obj_frame = {}
+
+        obj_frame["timestamp"] = timestamp_uni
+        obj_frame["center_x"] = px
+        obj_frame["center_y"] = py
+        obj_frame["center_z"] = pz
+        obj_frame["length"] = l
+        obj_frame["width"] = w
+        obj_frame["height"] = h
+        obj_frame["heading"] = ey
+        obj_frame["velocity_x"] = obj_velocity[0]
+        obj_frame["velocity_y"] = obj_velocity[1]
+        obj_frame["acceleration_x"] = 0
+        obj_frame["acceleration_y"] = 0
+        obj_frame["valid"] = True
+        obj_frame["position_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array([px, py, pz])))
+        obj_frame["velocity_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array(obj_velocity)))
+        obj_frame["heading_from_ego"] = ey - Rotation.from_quat(ego_quaternion).as_euler("xyz", False)[2]
+        obj_frame["e2e_attributes"] = json.dumps(obj["attribute"])
+        obj_frame["quaternion"] = list_to_quaternion(Rotation.from_euler("xyz", [er, ep, ey], False).as_quat())
+        data_dict["tracks"][obj["id"]]["object_states"].append(obj_frame)
+
+
+#############################################
+# 缺少字段
+# Scenario: tracks_to_predict objects_of_interest city dynamic_map_states
+# Track: destination roads_on_route vehicle_light_statu vehicle_door_statu
+# EgoObjectState: 油刹转 ego_acceleration gear ego_vehicle_light takeover
+##############################################
 
 
 def process_one_scene_papgt2uniscene(root_path):
@@ -159,12 +229,15 @@ def process_one_scene_papgt2uniscene(root_path):
     anno_path = os.path.join(pvb_path, "gt.jsonl")
     save_path = os.path.join(root_path, "e2e_data.json")
 
+    sensor_frame_id = 0
+
     data_dict = {}
     data_dict["scenario_id"] = root_path.split("/")[-1]
-    data_dict["sdc_track_index"] = 0
+    data_dict["sdc_track_index"] = papgt2uniscene_conf.sdc_track_index
+    sdc_track_index = data_dict["sdc_track_index"]
     data_dict["data_source"] = "pvbGt"
-    data_dict["cordinate_system"] = 1  # enu
-    data_dict["crs"] = 1  # WGS84
+    data_dict["cordinate_system"] = papgt2uniscene_conf.cordinate_system
+    data_dict["crs"] = papgt2uniscene_conf.crs
     data_dict["tracks"] = {}
     data_dict["ego_status"] = []
     data_dict["timestamps_seconds"] = []
@@ -197,44 +270,47 @@ def process_one_scene_papgt2uniscene(root_path):
         if abs(gps_enu_velocity[0] - line_enu_velocity[0]) > 1 or abs(gps_enu_velocity[1] - line_enu_velocity[1]) > 1:
             continue
 
+        timestamp_uni = frame_data["timestamp"] / 1e9
+
         if not init:
             # 使用第一帧信息进行初始化
             init = True
             data_dict["enu_origin"] = gps_data["llh"]
-            # 相机外参使用自车坐标系而不是相机坐标系
-            data_dict["cameras"] = {}
-            for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
-                cam_dict = {}
-                cam_dict["camera_id"] = i
-                cam_dict["camera_name"] = cam_name
-                cam_dict["camera_model"] = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
-                img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
-                cam_dict["width"] = img.size[0]
-                cam_dict["height"] = img.size[1]
-                cam_dict["intrinsic"] = get_params_from_intrinsic_matrix(cam_info["camera_intrinsic"])
-                cam_dict["intrinsic"]["distortion"] = np.array(cam_info["camera_dist"]).flatten().tolist()
-                # pvb world2cam => cam2world under cam => cam2world under ego
-                extrinsics = np.identity(4)
-                cam_info["extrinsic"] = np.array(cam_info["extrinsic"])
-                cam_info["extrinsic"] = np.linalg.inv(cam_info["extrinsic"])
-                extrinsics[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam_info["extrinsic"][:3, :3]
-                extrinsics[:3, 3] = cam_info["extrinsic"][:3, 3]
-                cam_dict["extrinsic"] = get_extrinsics_params_from_matrix(extrinsics)
-                # cam_dict["extrinsic_matrix"] = extrinsics.tolist()
-                data_dict["cameras"][cam_name] = cam_dict
-            # process lidar
-            data_dict["lidars"] = {}
-            for i, (lidar_name, lidar_info) in enumerate(frame_data["sensors"]["lidar"].items()):
-                lidar_dict = {}
-                lidar_dict["lidar_id"] = i
-                lidar_dict["lidar_name"] = lidar_name
-                data_dict["lidars"][lidar_name] = lidar_dict
+            # t = Transform(*gps_data["llh"])
+            # use clip_map enu_origin
+            enu_origin = load_json(os.path.join(parser_path, "clip_hdmap.json"))["value0"]["header"]["origin"]
+            t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
+            papgt_sensor_info_init(data_dict, pvb_path, frame_data)
+            data_dict["tracks"][sdc_track_index] = {
+                "object_id": sdc_track_index, \
+                "object_type": 1, "object_states": [], \
+                "agent_quality": papgt2uniscene_conf.agent_quality, \
+                "roads_on_route": []
+            }
+
+        # per frame_data 更新
+        data_dict["timestamps_seconds"].append(timestamp_uni)
+
+        papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni)
+        papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t)
 
     data_dict["cameras"] = list(data_dict["cameras"].values())
     data_dict["lidars"] = list(data_dict["lidars"].values())
+    for track in data_dict["tracks"].values():
+        last_state = track["object_states"][-1]
+        track["destination"] = {"x": last_state["center_x"], "y": last_state["center_y"], "z": last_state["center_z"]}
     data_dict["tracks"] = list(data_dict["tracks"].values())
 
     save_json(save_path, data_dict)
+
+
+def process_scenes_by_folder(root_path, use_multithread):
+    for case in os.listdir(root_path):
+        if os.path.isdir(os.path.join(root_path, case)):
+
+            print("Processing:", case)
+
+            process_one_scene_papgt2uniscene(os.path.join(root_path, case))
 
 
 if __name__ == "__main__":

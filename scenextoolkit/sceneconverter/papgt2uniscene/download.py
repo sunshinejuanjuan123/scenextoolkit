@@ -10,7 +10,7 @@
 """
 import os
 from scenextoolkit.utils.aoss_utils import WarpedClient
-from scenextoolkit.utils.file_utils import load_yaml
+from scenextoolkit.utils.file_utils import load_dict_data
 import json
 
 
@@ -49,7 +49,7 @@ def download_parser_data(parser_path, save_path, client: WarpedClient, download_
     client.download_file(os.path.join(parser_path, "data-tag.json"), os.path.join(save_path, "data-tag.json"))
 
 
-def download_papgt_data(parser_path, anno_path, save_path, client: WarpedClient, download_sensor=False):
+def download_papgt_data(args):
     """
     下载papgt的传感器数据
     :param parser_path: 解析器路径
@@ -59,22 +59,41 @@ def download_papgt_data(parser_path, anno_path, save_path, client: WarpedClient,
     :param download_sensor: 是否下载传感器数据
     :return:
     """
+    item, save_path, client, download_sensor = args
 
-    os.makedirs(save_path, exist_ok=True)
+    datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(\
+        item["meta_json"].replace("meta.json", "data-tag.json"))))
+
+    anno_path = client.fix_prefix(item["anno"])
+    parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+    parser_name = parser_s3Path.split("/")[-1]
+    localPath = os.path.join(save_path, parser_name)
+    pvbLocalPath = os.path.join(localPath, "pvbGt")
+
+    os.makedirs(localPath, exist_ok=True)
+    with open(os.path.join(localPath, "data-src.json"), "w") as f:
+        json.dump(item, f)
+
+    os.makedirs(pvbLocalPath, exist_ok=True)
+    with open(os.path.join(pvbLocalPath, "data-tag.json"), "w") as f:
+        json.dump(datatag_json, f)
+
+    os.makedirs(localPath, exist_ok=True)
 
     # 1 下载解析数据
-    download_parser_data(parser_path, os.path.join(save_path, "pilotGtParser"), client, download_sensor)
+    download_parser_data(parser_s3Path, os.path.join(localPath, "pilotGtParser"), client, False)
 
     # 2 下载标注数据
-    client.download_file(anno_path, os.path.join(save_path, "pvbGt", "gt.jsonl"))
+    client.download_file(anno_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
 
     # 3 下载pvb传感器数据
-    client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(save_path, "pvbGt", "calib"))
-    client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"), os.path.join(save_path, "pvbGt", "cameras"))
-    client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"), os.path.join(save_path, "pvbGt", "lidar"))
+    client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
+    if download_sensor:
+        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"), os.path.join(localPath, "pvbGt", "cameras"))
+        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"), os.path.join(localPath, "pvbGt", "lidar"))
 
 
-def download_papgt_scene_by_yaml(yaml_path, save_path, client: WarpedClient, use_multithread=False):
+def download_papgt_scene_by_yaml(yaml_path, save_path, aoss_conf_path, use_multithread=False):
     """
     下载yaml文件指定场景下的所有数据
     :param yaml_path: yaml文件路径
@@ -83,37 +102,30 @@ def download_papgt_scene_by_yaml(yaml_path, save_path, client: WarpedClient, use
     :param use_multithread: 是否使用多线程下载
     :return:
     """
-    yaml_dict = load_yaml(yaml_path)
+
+    client = WarpedClient(aoss_conf_path)
+
+    yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
         for item in yaml_dict:
-            datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(\
-                yaml_dict[item]["meta_json"].replace("meta.json", "data-tag.json"))))
-
-            anno_path = client.fix_prefix(yaml_dict[item]["anno"])
-            parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
-            parser_name = parser_s3Path.split("/")[-1]
-            localPath = os.path.join(save_path, parser_name)
-            pvbLocalPath = os.path.join(localPath, "pvbGt")
-
-            os.makedirs(localPath, exist_ok=True)
-            with open(os.path.join(localPath, "data-src.json"), "w") as f:
-                json.dump(yaml_dict[item], f)
-
-            os.makedirs(pvbLocalPath, exist_ok=True)
-            with open(os.path.join(pvbLocalPath, "data-tag.json"), "w") as f:
-                json.dump(datatag_json, f)
-
-            download_papgt_data(parser_s3Path, anno_path,\
-                                localPath, client, False)
+            download_papgt_data(item, save_path, client, True)
     else:
-        raise NotImplementedError
+        import multiprocessing as mp
+        from tqdm import tqdm
+
+        pool = mp.Pool(16)
+        for res in tqdm(pool.imap_unordered(download_papgt_data, \
+                                            [(clip_data, save_path, client, True) \
+                                            for clip_data in yaml_dict]), \
+                                            total=len(yaml_dict), desc='Downloading files'):
+            pass
+        pool.close()
 
 
 if __name__ == "__main__":
 
-    yaml_path = "test/pvbyaml/test.yaml"
-    root_path = "/data/pvbconverter_test/uniscene"
+    yaml_path = "test/pvbjson/pvb_deliver.json"  # ends with .jsonl/ .json .yaml/
+    root_path = "/data/pvbconverter_all/uniscene"
     aoss_conf_path = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf"
-    client = WarpedClient(aoss_conf_path)
 
-    download_papgt_scene_by_yaml(yaml_path, root_path, client, use_multithread=False)
+    download_papgt_scene_by_yaml(yaml_path, root_path, aoss_conf_path, use_multithread=False)
