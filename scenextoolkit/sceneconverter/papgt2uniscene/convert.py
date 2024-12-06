@@ -304,13 +304,27 @@ def process_one_scene_papgt2uniscene(root_path):
     save_json(save_path, data_dict)
 
 
-def process_scenes_by_folder(root_path, use_multithread):
-    for case in os.listdir(root_path):
-        if os.path.isdir(os.path.join(root_path, case)):
+def process_scenes_by_folder(root_path, use_multithread=False):
+    if not use_multithread:
+        for case in os.listdir(root_path):
+            if os.path.isdir(os.path.join(root_path, case)):
+                process_one_scene_papgt2uniscene(os.path.join(root_path, case))
+    else:
+        import multiprocessing as mp
+        from tqdm import tqdm
 
-            print("Processing:", case)
+        cases = []
+        for case in os.listdir(root_path):
+            if os.path.isdir(os.path.join(root_path, case)):
+                cases.append(case)
 
-            process_one_scene_papgt2uniscene(os.path.join(root_path, case))
+        pool = mp.Pool(16)
+        for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene, \
+                                            [os.path.join(root_path, case) \
+                                            for case in cases]), \
+                                            total=len(cases), desc='Processing Scene'):
+            pass
+        pool.close()
 
 
 if __name__ == "__main__":
