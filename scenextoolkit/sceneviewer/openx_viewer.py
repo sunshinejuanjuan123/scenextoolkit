@@ -1,0 +1,207 @@
+import sys
+from PySide2.QtWidgets import QApplication, QMainWindow, QMessageBox, QVBoxLayout, QWidget, QHBoxLayout, QFileDialog
+from PySide2.QtCore import *
+from PySide2 import QtCore, QtWidgets, QtGui
+import os
+import json
+import multiprocessing as mp
+from tqdm import tqdm
+
+from PIL.ImageQt import toqimage
+from PIL import Image
+
+import pandas as pd
+
+try:
+    from qt_material import apply_stylesheet
+    QT_MATERIAL = True
+except ImportError:
+    QT_MATERIAL = False
+
+from simcipy.utils import ColorPrint
+from simcigui.main import PySide2Player, MyWindow
+import simcipy
+import math
+
+from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
+
+CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',\
+              'left_rear_camera', 'right_rear_camera']
+
+
+def onStop(self, ):
+    if self.env.isAnyEnd():
+        self.env.onAllStop()
+        msg_box = QtWidgets.QMessageBox()
+        msg = self.env.getAllEndInfoString()
+        ColorPrint.info(msg)
+        msg_box.setText(msg)
+        msg_box.setWindowTitle("Simulation EndInfo")
+        msg_box.exec_()
+        self.env.writeAllEndInfoString(self.output_path)
+        self.env.generateSimulatorReport()
+        python = sys.executable
+        os.execl(python, python, *sys.argv)
+
+
+PySide2Player.onStop = onStop
+
+
+class Captured(object):
+
+    def __init__(self, parent=None) -> None:
+        self.parent = parent
+        self.terminal = sys.stdout
+
+    def write(self, line):
+        self.terminal.write(line)
+        self.parent.TextBrowserConsoleOutput.append(line)
+
+    def flush(self):
+        pass
+
+
+class MyMainWindow(QMainWindow, Ui_MainWindow):
+    """  
+    主窗口，主进程  
+    """
+
+    def __init__(self, app, subwindow=None, parent=None):
+        super(MyMainWindow, self).__init__(parent)
+        if QT_MATERIAL:
+            apply_stylesheet(app, theme='dark_teal.xml')
+        self.app = app
+        self.setupUi(self)  # 进行初始化
+        self.BtnPlay.clicked.connect(self.start_player_app)  # 上传
+        self.BtnSelectCase.clicked.connect(self.get_logcase_path)
+
+        self.current_case = "/data/uniad_cases_60seconds/CN003_2024_03_29_16_19_16_0"
+        self.TextBrowserCurrentCase.setText(self.current_case)
+        self.TextBrowserConsoleOutput.FontSize = 5
+
+        self.writer = Captured(self)
+        sys.stdout = self.writer
+
+        self.running = False
+        self.timer = QtCore.QTimer()
+        self.timer.timeout.connect(self.onProc)
+        self.timer.start(10)
+
+        self.replay_imgs = {}
+        self.control_dict = None
+        self.intervals = []
+        self.count = 0
+        self.argv = sys.argv
+
+    def onProc(self):
+        if self.running:
+            t = int(simcipy.runtime.getSimTimeS() * 10)
+            if t > self.control_len:
+                return
+            if not t in self.intervals:
+                self.intervals.append(t)
+                self.set_imgs(t)
+                self.set_lcd(str(t))
+
+    def set_imgs(self, interval):
+        for cam_name in CAM_NAMES:
+            qlabel = getattr(self, cam_name)
+            qlabel.setPixmap(self.img_mapping[self.replay_imgs[interval][cam_name]])
+            # qpainter = QtGui.QPainter(self.centralwidget)
+            # qpainter.drawImage(qlabel.rect(), self.img_mapping[self.replay_imgs[interval][cam_name]])
+        screenshot = self.grab()
+        screenshot.save("./demo_video/" + f"{self.count:05d}.png")
+        self.count += 1
+
+    def set_lcd(self, interval):
+        ego_velocity = math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"])
+        yaw = self.control_dict[int(interval)]["yaw"]
+        simcipy.actor.mobile.set(0, "VEHICLE", "", "ego", \
+                                position=simcipy.Point3d(self.control_dict[int(interval)]["x"], self.control_dict[int(interval)]["y"], 0), \
+                                velocity=simcipy.Point3d(ego_velocity * math.cos(yaw), ego_velocity * math.sin(yaw), 0), \
+                                shape=simcipy.Point3d(4.933, 1.864, 1.48), centroid_offset=simcipy.Point3d(4.933 / 2, 1.864 / 2, 0), \
+                                roll_pitch_yaw=simcipy.Point3d(0, 0, yaw))
+        # self.LCDThrottle.display(int(self.control_dict[interval][0] * 100))
+        # self.LCDSteer.display(int(self.control_dict[interval][1] * 180))
+        # self.LCDBrake.display(int(self.control_dict[interval][2] * 100))
+        self.LCDSpeed.display(math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"]) * 3.6)
+        if int(interval) > 1:
+            self.LCDYawrate.display((self.control_dict[int(interval)]["yaw"] - self.control_dict[int(interval) - 1]["yaw"]) / 0.1)
+        else:
+            self.LCDYawrate.display(0)
+
+    def load_control(self):
+        # self.control_pd = pd.read_csv(os.path.join(self.current_case, "ego_df.csv"))
+        # self.control_dict = json.load(open(os.path.join(self.current_case, "control.json")))
+        self.control_dict = json.load(open(os.path.join(self.current_case, "ego_trajectory.json")))["tracks"]
+        self.control_len = len(self.control_dict)
+
+    @staticmethod
+    def load_img(path):
+        return (path, Image.open(path))
+
+    def load_imgs(self):
+        replay_path = os.path.join(self.current_case_root, "pvbGt", "cameras")
+
+        img_list = []
+        self.img_mapping = {}
+
+        for cam_name in CAM_NAMES:
+            for interval, file_name in enumerate(sorted(os.listdir(os.path.join(replay_path, cam_name)))):
+                if not file_name.endswith(".jpg"):
+                    continue
+                if not interval in self.replay_imgs:
+                    self.replay_imgs[interval] = {}
+                if not cam_name in self.replay_imgs[interval]:
+                    self.replay_imgs[interval][cam_name] = os.path.join(replay_path, cam_name, file_name)
+                    img_list.append(os.path.join(replay_path, cam_name, file_name))
+
+        pool = mp.Pool(16)
+        for res in tqdm(pool.imap_unordered(self.load_img, \
+                                            img_list), \
+                                            total=len(img_list), desc='Processing imgs'):
+            path, img = res
+            qimg = toqimage(img)
+            self.img_mapping[path] = QtGui.QPixmap.fromImage(qimg).scaledToWidth(250)
+        pool.close()
+
+    def get_logcase_path(self):
+        fileName = QFileDialog.getExistingDirectory(self, "QFileDialog.getOpenFileName()", ".", QFileDialog.ShowDirsOnly)
+        if fileName:
+            self.TextBrowserCurrentCase.setText(fileName)
+            self.current_case_root = fileName
+            self.current_case = os.path.join(fileName, "simopenx")
+
+    # 运行simulator仿真并播放
+    def start_player_app(self):
+
+        self.load_imgs()
+        self.load_control()
+
+        hdmap = os.path.join(self.current_case_root, "pilotGtParser", "clip_hdmap.json")
+        default_args = ['--openxfile', self.current_case, '--egotype', 'CONST_SPEED', '--mapfile', hdmap]
+
+        sys.argv = self.argv + default_args
+
+        from simentry.bin._arg_parser import sim_args_config
+        from simentry.bin._sim_env import env
+        from simentry.bin._arg_config import MapType
+
+        env._step_hooks.pop("EgoConstSpeed")
+
+        env.onAllInit()
+        self.player = PySide2Player(env=env, gui_fps=sim_args_config.guifps, win_height=800, win_width=800, scale_factor=4, speed_factor=sim_args_config.guispeed, is_view_rotate=sim_args_config.guiegorotate, mapdrawer_always_update=sim_args_config.maptype in {MapType.LOCAL, MapType.OPENX_LOCAL}, output_path=sim_args_config.output, app=self.app)
+        self.running = True
+        self.player.app = None
+        self.sub_window = self.player.window
+        self.sub_window.setParent(self.centralwidget)
+        self.sub_window.setGeometry(280, 20, 720, 460)
+        self.sub_window.show()
+
+
+if __name__ == "__main__":
+
+    app = QApplication(sys.argv)
+    my_mainwindow = MyMainWindow(app)
+    my_mainwindow.show()  # 这里只是显示了主窗口
+    sys.exit(app.exec_())

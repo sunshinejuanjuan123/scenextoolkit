@@ -11,6 +11,7 @@
 import os
 from scenextoolkit.utils.aoss_utils import WarpedClient
 from scenextoolkit.utils.file_utils import load_dict_data
+from scenextoolkit.utils.map_getter_utils import get_tencent_hdmap_from_csv
 import json
 
 
@@ -35,12 +36,14 @@ def download_parser_data(parser_path, save_path, client: WarpedClient, download_
     # 2 下载传感器校准
     client.copy_tree_2_local(os.path.join(parser_path, "calib"), os.path.join(save_path, "calib"))
 
-    # 3 下载切片地图
+    # 3 下载定位信息
+    client.copy_tree_2_local(os.path.join(parser_path, "ved"), os.path.join(save_path, "ved"))
+
+    # 4 下载切片地图
     if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
         client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
-
-    # 4 下载定位信息
-    client.copy_tree_2_local(os.path.join(parser_path, "ved"), os.path.join(save_path, "ved"))
+    else:
+        get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
 
     # 5 下载自车信息
     client.copy_tree_2_local(os.path.join(parser_path, "canbus"), os.path.join(save_path, "canbus"))

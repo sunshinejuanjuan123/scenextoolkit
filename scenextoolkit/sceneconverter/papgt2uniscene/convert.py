@@ -21,6 +21,8 @@ from scenextoolkit.utils.proto_utils import pvb_intrinsics_matrix_to_params, pvb
 from scenextoolkit.config.sceneconverter_config import papgt2uniscene_conf
 from mapxtoolkit.utils.transform import Transform
 
+from scenextoolkit.utils.miner_utils import generate_e2e_uniscene as mining
+
 
 def calculate_body_velocity(global_velocity, roll, pitch, yaw):
     """
@@ -165,7 +167,7 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
     obj_frame["position_from_ego"] = list_to_point(np.zeros(3))
     obj_frame["velocity_from_ego"] = list_to_point(np.zeros(3))
     obj_frame["heading_from_ego"] = 0
-    obj_frame["e2e_attributes"] = ""
+    obj_frame["pvb_attributes"] = ""
     obj_frame["quaternion"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
 
     data_dict["tracks"][sdc_track_index]["object_states"].append(obj_frame)
@@ -208,7 +210,7 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
         obj_frame["position_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array([px, py, pz])))
         obj_frame["velocity_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array(obj_velocity)))
         obj_frame["heading_from_ego"] = ey - Rotation.from_quat(ego_quaternion).as_euler("xyz", False)[2]
-        obj_frame["e2e_attributes"] = json.dumps(obj["attribute"])
+        obj_frame["pvb_attributes"] = json.dumps(obj["attribute"])
         obj_frame["quaternion"] = list_to_quaternion(Rotation.from_euler("xyz", [er, ep, ey], False).as_quat())
         data_dict["tracks"][obj["id"]]["object_states"].append(obj_frame)
 
@@ -302,6 +304,8 @@ def process_one_scene_papgt2uniscene(root_path):
     data_dict["tracks"] = list(data_dict["tracks"].values())
 
     save_json(save_path, data_dict)
+
+    mining(root_path)
 
 
 def process_scenes_by_folder(root_path, use_multithread=False):

@@ -1,0 +1,1 @@
+/home/SENSETIME/zhangjiahao1/.conda/envs/SMART/bin/pyside2-uic $1 -o $2

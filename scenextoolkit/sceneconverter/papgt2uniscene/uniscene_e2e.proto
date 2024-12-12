@@ -78,7 +78,7 @@ message ObjectState {
   Point position_from_ego = 14; // Relative position from ego vehicle
   Point velocity_from_ego = 15; // Relative velocity from ego vehicle
   double heading_from_ego = 16; // Heading angle from ego vehicle
-  string e2e_attributes = 101;
+  string pvb_attributes = 101;
   Quaternion quaternion = 102;
 }
 
