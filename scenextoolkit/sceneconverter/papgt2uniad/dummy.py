@@ -20,8 +20,8 @@ import multiprocessing as mp
 
 import sys
 
-from scenextoolkit.utils.time_utils import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
-from scenextoolkit.utils.aoss_utils import WarpedClient
+from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
+from scenextoolkit.utils.aoss import WarpedClient
 
 # CAMERA_LIST = [
 #     "center_camera_fov30", "center_camera_fov120", "front_camera_fov195", "left_camera_fov195",
@@ -370,7 +370,7 @@ if __name__ == "__main__":
     # yaml_dict = load_yaml(yaml_path)
     # # yaml_dict = filter_yaml_dict(yaml_dict)
 
-    json_path = 'test/pvbjsonl/商汤地图上海临港.jsonl'
+    json_path = 'test/pvbjsonl/新腾讯地图_安亭路口.jsonl'
     yaml_dict = {i: data for i, data in enumerate(load_jsonl(json_path))}
 
     root_path = "/data/pvbconverter_full"

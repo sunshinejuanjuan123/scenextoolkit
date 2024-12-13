@@ -1,1 +1,1 @@
-from scenextoolkit.utils.aoss_utils import WarpedClient
+from scenextoolkit.utils.aoss import WarpedClient

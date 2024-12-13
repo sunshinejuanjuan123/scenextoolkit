@@ -48,7 +48,7 @@ def get_tencent_hdmap(lon_min, lat_min, lon_max, lat_max, lon_offset=0.001, lat_
     enu_orgcoord = (lon_min + lon_max) / 2, (lat_min + lat_max) / 2
     rect_geocoords = lon_min - lon_offset, lat_min - lat_offset, lon_max + lon_offset, lat_max + lat_offset
 
-    cmd = 'docker run -it --rm -v `pwd`:/data registry.sensetime.com/senseauto-ci-image/hdmap-gen:2abb2838 bash -c "python genMap.py -enu_orgcoord {} -rect_geocoords {} && cp hdmap.json /data/"'.format(
+    cmd = 'docker run -it --rm -v /data:/data registry.sensetime.com/sensev2x/hdmap-gen:2abb2838 bash -c "python genMap.py -enu_orgcoord {} -rect_geocoords {} && cp hdmap.json /data/"'.format(
         ','.join([str(i) for i in enu_orgcoord]),
         ','.join([str(i) for i in rect_geocoords]),
     )

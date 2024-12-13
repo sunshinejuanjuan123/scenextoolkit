@@ -9,5 +9,5 @@
 build
 dist
 
-.png
-.mp4
+*.png
+*.mp4
