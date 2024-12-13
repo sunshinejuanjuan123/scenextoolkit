@@ -25,8 +25,8 @@ import math
 
 from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
 
-CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',\
-              'left_rear_camera', 'right_rear_camera']
+CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',
+             'left_rear_camera', 'right_rear_camera']
 
 
 def onStop(self, ):
@@ -59,6 +59,42 @@ class Captured(object):
 
     def flush(self):
         pass
+
+
+class img_loader(QThread):
+    def __init__(self, parent=None, current_case_root=None):
+        self.current_case_root = current_case_root
+        self.replay_imgs = {}
+        self.img_mapping = {}
+        super(img_loader, self).__init__(parent)
+
+    def run(self):
+        replay_path = os.path.join(self.current_case_root, "pvbGt", "cameras")
+
+        img_list = []
+        self.img_mapping = {}
+
+        for cam_name in CAM_NAMES:
+            for interval, file_name in enumerate(sorted(os.listdir(os.path.join(replay_path, cam_name)))):
+                if not file_name.endswith(".jpg"):
+                    continue
+                if not interval in self.replay_imgs:
+                    self.replay_imgs[interval] = {}
+                if not cam_name in self.replay_imgs[interval]:
+                    self.replay_imgs[interval][cam_name] = os.path.join(replay_path, cam_name, file_name)
+                    img_list.append(os.path.join(replay_path, cam_name, file_name))
+
+        rearranged_imgs = []
+        for i in range(len(img_list) // len(CAM_NAMES)):
+            rearranged_imgs += img_list[i::len(img_list) // len(CAM_NAMES)]
+
+        pool = mp.Pool(16)
+        for res in tqdm(pool.imap_unordered(MyMainWindow.load_img, rearranged_imgs),
+                        total=len(rearranged_imgs), desc='Processing imgs'):
+            path, img = res
+            qimg = toqimage(img)
+            self.img_mapping[path] = QtGui.QPixmap.fromImage(qimg).scaledToWidth(250)
+        pool.close()
 
 
 class MyMainWindow(QMainWindow, Ui_MainWindow):
@@ -106,7 +142,10 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
     def set_imgs(self, interval):
         for cam_name in CAM_NAMES:
             qlabel = getattr(self, cam_name)
-            qlabel.setPixmap(self.img_mapping[self.replay_imgs[interval][cam_name]])
+            if hasattr(self, "img_loader"):
+                qlabel.setPixmap(self.img_loader.img_mapping[self.img_loader.replay_imgs[interval][cam_name]])
+            else:
+                qlabel.setPixmap(self.img_mapping[self.replay_imgs[interval][cam_name]])
             # qpainter = QtGui.QPainter(self.centralwidget)
             # qpainter.drawImage(qlabel.rect(), self.img_mapping[self.replay_imgs[interval][cam_name]])
         screenshot = self.grab()
@@ -116,11 +155,11 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
     def set_lcd(self, interval):
         ego_velocity = math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"])
         yaw = self.control_dict[int(interval)]["yaw"]
-        simcipy.actor.mobile.set(0, "VEHICLE", "", "ego", \
-                                position=simcipy.Point3d(self.control_dict[int(interval)]["x"], self.control_dict[int(interval)]["y"], 0), \
-                                velocity=simcipy.Point3d(ego_velocity * math.cos(yaw), ego_velocity * math.sin(yaw), 0), \
-                                shape=simcipy.Point3d(4.933, 1.864, 1.48), centroid_offset=simcipy.Point3d(4.933 / 2, 1.864 / 2, 0), \
-                                roll_pitch_yaw=simcipy.Point3d(0, 0, yaw))
+        simcipy.actor.mobile.set(0, "VEHICLE", "", "ego",
+                                 position=simcipy.Point3d(self.control_dict[int(interval)]["x"], self.control_dict[int(interval)]["y"], 0),
+                                 velocity=simcipy.Point3d(ego_velocity * math.cos(yaw), ego_velocity * math.sin(yaw), 0),
+                                 shape=simcipy.Point3d(4.933, 1.864, 1.48), centroid_offset=simcipy.Point3d(4.933 / 2, 1.864 / 2, 0),
+                                 roll_pitch_yaw=simcipy.Point3d(0, 0, yaw))
         # self.LCDThrottle.display(int(self.control_dict[interval][0] * 100))
         # self.LCDSteer.display(int(self.control_dict[interval][1] * 180))
         # self.LCDBrake.display(int(self.control_dict[interval][2] * 100))
@@ -157,25 +196,31 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
                     img_list.append(os.path.join(replay_path, cam_name, file_name))
 
         pool = mp.Pool(16)
-        for res in tqdm(pool.imap_unordered(self.load_img, \
-                                            img_list), \
-                                            total=len(img_list), desc='Processing imgs'):
+        for res in tqdm(pool.imap_unordered(self.load_img, img_list),
+                        total=len(img_list), desc='Processing imgs'):
             path, img = res
             qimg = toqimage(img)
             self.img_mapping[path] = QtGui.QPixmap.fromImage(qimg).scaledToWidth(250)
         pool.close()
+
+    def load_imgs_thread(self):
+        self.img_loader_thread = QThread()
+        self.img_loader = img_loader(current_case_root=self.current_case_root)
+        self.img_loader.moveToThread(self.img_loader_thread)
+        self.img_loader_thread.started.connect(self.img_loader.run)
+        self.img_loader_thread.start()
 
     def get_logcase_path(self):
         fileName = QFileDialog.getExistingDirectory(self, "QFileDialog.getOpenFileName()", ".", QFileDialog.ShowDirsOnly)
         if fileName:
             self.TextBrowserCurrentCase.setText(fileName)
             self.current_case_root = fileName
-            self.current_case = os.path.join(fileName, "simopenx")
+            self.current_case = os.path.join(fileName, "simOpenx")
 
     # 运行simulator仿真并播放
     def start_player_app(self):
 
-        self.load_imgs()
+        self.load_imgs_thread()
         self.load_control()
 
         hdmap = os.path.join(self.current_case_root, "pilotGtParser", "clip_hdmap.json")
@@ -190,7 +235,8 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         env._step_hooks.pop("EgoConstSpeed")
 
         env.onAllInit()
-        self.player = PySide2Player(env=env, gui_fps=sim_args_config.guifps, win_height=800, win_width=800, scale_factor=4, speed_factor=sim_args_config.guispeed, is_view_rotate=sim_args_config.guiegorotate, mapdrawer_always_update=sim_args_config.maptype in {MapType.LOCAL, MapType.OPENX_LOCAL}, output_path=sim_args_config.output, app=self.app)
+        self.player = PySide2Player(env=env, gui_fps=sim_args_config.guifps, win_height=800, win_width=800, scale_factor=4, speed_factor=sim_args_config.guispeed,
+                                    is_view_rotate=sim_args_config.guiegorotate, mapdrawer_always_update=sim_args_config.maptype in {MapType.LOCAL, MapType.OPENX_LOCAL}, output_path=sim_args_config.output, app=self.app)
         self.running = True
         self.player.app = None
         self.sub_window = self.player.window
