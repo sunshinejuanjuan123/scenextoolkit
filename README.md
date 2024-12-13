@@ -40,12 +40,12 @@ TODO
 ## 2 快速测试
 
 将delivery的pvb数据转化为uniscenes数据。
--i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-d 为启用下载，-c 为启用转换，-m 为多线程模式。
+-i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
 
 可以使用Logxtoolkit -d 命令来可视化e2e_data.json文件。
 
 ```bash
-python -m scenextoolkit.sceneconverter.papgt2uniscene -i test/pvbyaml/temp.yaml -o /data/test_uniscene -a ../aoss.conf -d -c -m
+ python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/
 ```
 
 # Tutorial

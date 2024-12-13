@@ -9,9 +9,9 @@
 
 """
 import os
-from scenextoolkit.utils.aoss_utils import WarpedClient
-from scenextoolkit.utils.file_utils import load_dict_data
-from scenextoolkit.utils.map_getter_utils import get_tencent_hdmap_from_csv
+from scenextoolkit.utils.aoss import WarpedClient
+from scenextoolkit.utils.file import load_dict_data
+from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv
 import json
 
 
@@ -67,7 +67,10 @@ def download_papgt_data(args):
     datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(\
         item["meta_json"].replace("meta.json", "data-tag.json"))))
 
-    anno_path = client.fix_prefix(item["anno"])
+    if "refine_anno" in item:
+        anno_path = client.fix_prefix(item["refine_anno"])
+    else:
+        anno_path = client.fix_prefix(item["anno"])
     parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
     parser_name = parser_s3Path.split("/")[-1]
     localPath = os.path.join(save_path, parser_name)

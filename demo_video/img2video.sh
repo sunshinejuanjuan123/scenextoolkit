@@ -1,0 +1,2 @@
+ffmpeg -framerate 10 -i %05d.png -c:v libx264 -crf 0 -preset veryslow -pix_fmt yuv444p output_lossless.mp4
+ffmpeg -i output_lossless.mp4 -vf scale=1920:1080:flags=lanczos -c:v libx264 -profile:v high -level 4.2 -crf 18 -preset veryslow -pix_fmt yuv420p -c:a copy output_1080p.mp4

@@ -15,13 +15,15 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 import json
 
-from scenextoolkit.utils.file_utils import load_jsonl, save_json, load_json
-from scenextoolkit.utils.time_utils import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
-from scenextoolkit.utils.proto_utils import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
-from scenextoolkit.config.sceneconverter_config import papgt2uniscene_conf
+from scenextoolkit.utils.file import load_jsonl, save_json, load_json
+from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
+from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
+from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
 from mapxtoolkit.utils.transform import Transform
 
-from scenextoolkit.utils.miner_utils import generate_e2e_uniscene as mining
+from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
+
+from scenextoolkit.utils.papgt2train import proc_one_case_pvbgt2train, dump_train_json_local
 
 
 def calculate_body_velocity(global_velocity, roll, pitch, yaw):
@@ -138,7 +140,11 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
     ego_frame["ego_velocity"] = list_to_point(gps_data["enu_velocity"])
     ego_frame["ego_acceleration"] = list_to_point(np.zeros(3))
     ego_frame["timestamp"] = timestamp_uni
-    ego_frame["gps_position"] = list_to_point(gps_data["llh"])
+    ego_frame["gps_position"] = {
+                "longitude" : gps_data["llh"][0], \
+                "latitude" : gps_data["llh"][1], \
+                "elevation" : gps_data["llh"][2]
+            }
     ego_frame["ego_orientation"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
     data_dict["ego_status"].append(ego_frame)
 
@@ -155,9 +161,9 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
     obj_frame["center_x"] = ego_position[0]
     obj_frame["center_y"] = ego_position[1]
     obj_frame["center_z"] = ego_position[2]
-    obj_frame["length"] = papgt2uniscene_conf.sdc_wlh[1]
-    obj_frame["width"] = papgt2uniscene_conf.sdc_wlh[0]
-    obj_frame["height"] = papgt2uniscene_conf.sdc_wlh[2]
+    obj_frame["length"] = PapGt2UnisceneConfig.SDC_SHAPE_DIMENSIONS["length"]
+    obj_frame["width"] = PapGt2UnisceneConfig.SDC_SHAPE_DIMENSIONS["width"]
+    obj_frame["height"] = PapGt2UnisceneConfig.SDC_SHAPE_DIMENSIONS["height"]
     obj_frame["heading"] = gps_data["pose"][2]
     obj_frame["velocity_x"] = ego_velocity[0]
     obj_frame["velocity_y"] = ego_velocity[1]
@@ -178,7 +184,7 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
             object_type = obj["label"]
             data_dict["tracks"][obj["id"]] = {"object_id": obj["id"], "object_states": [], \
                                                     "object_type": pvb_label_to_type(object_type).value, \
-                                                    "agent_quality": papgt2uniscene_conf.agent_quality, \
+                                                    "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY, \
                                                     "roads_on_route": []
                                                     }
 
@@ -223,7 +229,7 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
 ##############################################
 
 
-def process_one_scene_papgt2uniscene(root_path):
+def process_one_scene_papgt2uniscene(root_path, s3_path):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
     parser_path = os.path.join(root_path, "pilotGtParser")
     pvb_path = os.path.join(root_path, "pvbGt")
@@ -235,11 +241,11 @@ def process_one_scene_papgt2uniscene(root_path):
 
     data_dict = {}
     data_dict["scenario_id"] = root_path.split("/")[-1]
-    data_dict["sdc_track_index"] = papgt2uniscene_conf.sdc_track_index
+    data_dict["sdc_track_index"] = PapGt2UnisceneConfig.SDC_TRACK_INDEX
     sdc_track_index = data_dict["sdc_track_index"]
     data_dict["data_source"] = "pvbGt"
-    data_dict["cordinate_system"] = papgt2uniscene_conf.cordinate_system
-    data_dict["crs"] = papgt2uniscene_conf.crs
+    data_dict["coordinate_system"] = PapGt2UnisceneConfig.COORDINATE_SYSTEM
+    data_dict["crs"] = PapGt2UnisceneConfig.CRS
     data_dict["tracks"] = {}
     data_dict["ego_status"] = []
     data_dict["timestamps_seconds"] = []
@@ -277,16 +283,20 @@ def process_one_scene_papgt2uniscene(root_path):
         if not init:
             # 使用第一帧信息进行初始化
             init = True
-            data_dict["enu_origin"] = gps_data["llh"]
             # t = Transform(*gps_data["llh"])
             # use clip_map enu_origin
             enu_origin = load_json(os.path.join(parser_path, "clip_hdmap.json"))["value0"]["header"]["origin"]
+            data_dict["enu_origin"] = {
+                "longitude" : enu_origin["lon"], \
+                "latitude" : enu_origin["lat"], \
+                "elevation" : enu_origin["height"]
+            }
             t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
             papgt_sensor_info_init(data_dict, pvb_path, frame_data)
             data_dict["tracks"][sdc_track_index] = {
                 "object_id": sdc_track_index, \
                 "object_type": 1, "object_states": [], \
-                "agent_quality": papgt2uniscene_conf.agent_quality, \
+                "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY, \
                 "roads_on_route": []
             }
 
@@ -307,12 +317,16 @@ def process_one_scene_papgt2uniscene(root_path):
 
     mining(root_path)
 
+    dataset = proc_one_case_pvbgt2train(root_path, os.path.join(s3_path, "pvbGt"))
 
-def process_scenes_by_folder(root_path, use_multithread=False):
+    dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
+
+
+def process_scenes_by_folder(root_path, use_multithread=False, s3_path=None):
     if not use_multithread:
         for case in os.listdir(root_path):
             if os.path.isdir(os.path.join(root_path, case)):
-                process_one_scene_papgt2uniscene(os.path.join(root_path, case))
+                process_one_scene_papgt2uniscene(os.path.join(root_path, case), os.path.join(s3_path, case))
     else:
         import multiprocessing as mp
         from tqdm import tqdm
@@ -323,11 +337,12 @@ def process_scenes_by_folder(root_path, use_multithread=False):
                 cases.append(case)
 
         pool = mp.Pool(16)
-        for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene, \
-                                            [os.path.join(root_path, case) \
-                                            for case in cases]), \
-                                            total=len(cases), desc='Processing Scene'):
+
+        args = [(os.path.join(root_path, case), os.path.join(s3_path, case)) for case in cases]
+        for res in pool.starmap(process_one_scene_papgt2uniscene, \
+            tqdm(args, total=len(args), desc='Processing Scene')):
             pass
+
         pool.close()
 
 

@@ -6,7 +6,7 @@
 @Desc:
 
 '''
-from scenextoolkit.sceneconverter.papgt2uniscene import convert, download
+from scenextoolkit.sceneconverter.papgt2uniscene import convert, download, upload
 
 
 def main():
@@ -19,13 +19,19 @@ def main():
     parser.add_argument('--input', '-i', type=str, default='./', help='Path to deliver file (in .yaml .json .jsonl)')
     parser.add_argument('--aoss_config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
     parser.add_argument('--multi_thread', '-m', action='store_true', help='Whether to use multi thread')
+    parser.add_argument('--s3_path', '-s', type=str, default=None, help='Upload converted uniscenes to aoss')
+    parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscenes to aoss')
 
     args = parser.parse_args()
 
     if args.download:
         download(args.input, args.output, args.aoss_config, args.multi_thread)
+
     if args.convert:
-        convert(args.output, args.multi_thread)
+        convert(args.output, args.multi_thread, args.s3_path)
+
+    if args.upload:
+        upload(args.aoss_config, args.output, args.s3_path, args.multi_thread)
 
 
 if __name__ == "__main__":

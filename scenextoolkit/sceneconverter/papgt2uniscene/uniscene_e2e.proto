@@ -209,7 +209,7 @@ message Scenario {
   string data_source = 8; // Source of data: nuplan, argovis, waymo, senseauto
   repeated double timestamps_seconds = 9; // Time stamps corresponding to the tracks
   repeated EgoObjectState ego_status = 10; // Ego vehicle status
-  CoordinateSystem cordinate_system = 11; // Coordinate system in use
+  CoordinateSystem coordinate_system = 11; // Coordinate system in use
   CoordinateReferenceSystem crs = 101; // Coordinate reference system in use
   GpsPoint enu_origin = 102; // ENU origin
   repeated Camera cameras = 103; // Cameras in the scenario
