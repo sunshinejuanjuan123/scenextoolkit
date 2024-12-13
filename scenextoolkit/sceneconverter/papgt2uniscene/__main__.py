@@ -17,9 +17,9 @@ def main():
     parser.add_argument('--convert', '-c', action='store_true', help='Convert papgt to uniscenes')
     parser.add_argument('--output', '-o', type=str, default='./', help='Path to save destination')
     parser.add_argument('--input', '-i', type=str, default='./', help='Path to deliver file (in .yaml .json .jsonl)')
-    parser.add_argument('--aoss_config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
-    parser.add_argument('--multi_thread', '-m', action='store_true', help='Whether to use multi thread')
-    parser.add_argument('--s3_path', '-s', type=str, default=None, help='Upload converted uniscenes to aoss')
+    parser.add_argument('--aoss-config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
+    parser.add_argument('--multi-thread', '-m', action='store_true', help='Whether to use multi thread')
+    parser.add_argument('--s3-path', '-s', type=str, default="", help='Upload converted uniscenes to aoss')
     parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscenes to aoss')
 
     args = parser.parse_args()

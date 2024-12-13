@@ -8,4 +8,30 @@
 logxmining 项目中调用方式不变，维护放在 logxtoolit 项目中
 """
 
-from logxtoolkit.utils.log import *
+"""Log config"""
+
+
+
+
+import logging
+def logger_filter(record):
+    return True
+
+
+def config_logging(level=logging.INFO,
+                   format='\x1b[34m[SceneX] %(asctime)s %(levelname)s %(module)s:\x1b[0m %(message)s',
+                   datefmt='%m%d %H:%M:%S'
+                   ) -> None:
+    """Config logging"""
+    logging.basicConfig(
+        level=level,
+        format=format,
+        datefmt=datefmt,
+    )
+
+
+config_logging()
+file_formatter = logging.Formatter('[SceneX] %(asctime)s %(levelname)s %(module)s: %(message)s', datefmt='%m%d %H:%M:%S')
+
+logger = logging.getLogger()
+logger.addFilter(logger_filter)

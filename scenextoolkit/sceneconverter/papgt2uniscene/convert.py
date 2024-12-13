@@ -20,13 +20,12 @@ from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_da
 from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
 from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
 from mapxtoolkit.utils.transform import Transform
-
 from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
-
 from scenextoolkit.utils.papgt2train import proc_one_case_pvbgt2train, dump_train_json_local
+from scenextoolkit.utils.exception import exception_handler
 
 
-def calculate_body_velocity(global_velocity, roll, pitch, yaw):
+def calculate_body_velocity(global_velocity: np.ndarray, roll: float, pitch: float, yaw: float):
     """
     将全局速度转换为车体坐标系速度（纵向、横向、垂直分量）
     :param global_velocity: [v_x, v_y, v_z] 全局速度分量
@@ -36,11 +35,14 @@ def calculate_body_velocity(global_velocity, roll, pitch, yaw):
     :return: [v_longitudinal, v_lateral, v_vertical] 车体速度分量
     """
     # 定义旋转矩阵
-    R_x = np.array([[1, 0, 0], [0, np.cos(roll), -np.sin(roll)], [0, np.sin(roll), np.cos(roll)]])
+    R_x = np.array([[1, 0, 0], [0, np.cos(roll), -np.sin(roll)],
+                   [0, np.sin(roll), np.cos(roll)]])
 
-    R_y = np.array([[np.cos(pitch), 0, np.sin(pitch)], [0, 1, 0], [-np.sin(pitch), 0, np.cos(pitch)]])
+    R_y = np.array([[np.cos(pitch), 0, np.sin(pitch)], [
+                   0, 1, 0], [-np.sin(pitch), 0, np.cos(pitch)]])
 
-    R_z = np.array([[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]])
+    R_z = np.array([[np.cos(yaw), -np.sin(yaw), 0],
+                   [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]])
 
     # 综合旋转矩阵
     R = R_z @ R_y @ R_x
@@ -51,7 +53,7 @@ def calculate_body_velocity(global_velocity, roll, pitch, yaw):
     return body_velocity
 
 
-def parser_ego_state_fro_csv(csv_data):
+def parser_ego_state_fro_csv(csv_data: pd.DataFrame):
     """从csv中解析出 ego_state:
     llh: 经纬度坐标
     velocity: 速度  主车坐标系下的速度
@@ -80,7 +82,7 @@ def parser_ego_state_fro_csv(csv_data):
     return result
 
 
-def papgt_sensor_info_init(data_dict, pvb_path, frame_data):
+def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
 
     # 相机外参使用自车坐标系而不是相机坐标系
     data_dict["cameras"] = {}
@@ -115,7 +117,7 @@ def papgt_sensor_info_init(data_dict, pvb_path, frame_data):
     return data_dict
 
 
-def papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni):
+def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_id: int, timestamp_uni: float):
     """将传感器数据从frame_data中提取出来"""
     sensor_frame = {}
     sensor_frame["frame_id"] = sensor_frame_id
@@ -123,16 +125,16 @@ def papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp
     sensor_frame["timestamp"] = timestamp_uni
     sensor_frame["camera_data"] = []
     for cam in frame_data["sensors"]["cameras"].keys():
-        sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"], \
+        sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"],
                                             "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"])})
     sensor_frame["lidar_data"] = []
     for lidar in frame_data["sensors"]["lidar"].keys():
-        sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"], \
-                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["lidar"][lidar]["data_path"])})
+        sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"],
+                                           "file_path": os.path.join("pvbGt", frame_data["sensors"]["lidar"][lidar]["data_path"])})
     data_dict["sensor_frames"].append(sensor_frame)
 
 
-def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t):
+def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: float, gps_data: dict, sdc_track_index: int, t: Transform):
     """处理自车及交通流数据"""
     # update ego信息
     ego_frame = {}
@@ -141,10 +143,10 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
     ego_frame["ego_acceleration"] = list_to_point(np.zeros(3))
     ego_frame["timestamp"] = timestamp_uni
     ego_frame["gps_position"] = {
-                "longitude" : gps_data["llh"][0], \
-                "latitude" : gps_data["llh"][1], \
-                "elevation" : gps_data["llh"][2]
-            }
+        "longitude": gps_data["llh"][0],
+        "latitude": gps_data["llh"][1],
+        "elevation": gps_data["llh"][2]
+    }
     ego_frame["ego_orientation"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
     data_dict["ego_status"].append(ego_frame)
 
@@ -182,11 +184,11 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
     for obj in frame_data["Objects"]:
         if not obj["id"] in data_dict["tracks"]:
             object_type = obj["label"]
-            data_dict["tracks"][obj["id"]] = {"object_id": obj["id"], "object_states": [], \
-                                                    "object_type": pvb_label_to_type(object_type).value, \
-                                                    "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY, \
-                                                    "roads_on_route": []
-                                                    }
+            data_dict["tracks"][obj["id"]] = {"object_id": obj["id"], "object_states": [],
+                                              "object_type": pvb_label_to_type(object_type).value,
+                                              "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
+                                              "roads_on_route": []
+                                              }
 
         px, py, pz, l, w, h, er, ep, ey = obj["bbox3d"]
         obj_velocity_odom = obj["velocity"]
@@ -228,14 +230,14 @@ def papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc
 # EgoObjectState: 油刹转 ego_acceleration gear ego_vehicle_light takeover
 ##############################################
 
-
-def process_one_scene_papgt2uniscene(root_path, s3_path):
+@exception_handler
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
     parser_path = os.path.join(root_path, "pilotGtParser")
     pvb_path = os.path.join(root_path, "pvbGt")
     csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
     anno_path = os.path.join(pvb_path, "gt.jsonl")
-    save_path = os.path.join(root_path, "e2e_data.json")
+    save_path = os.path.join(root_path, "plannerGt", "unisceneproto.json")
 
     sensor_frame_id = 0
 
@@ -287,16 +289,16 @@ def process_one_scene_papgt2uniscene(root_path, s3_path):
             # use clip_map enu_origin
             enu_origin = load_json(os.path.join(parser_path, "clip_hdmap.json"))["value0"]["header"]["origin"]
             data_dict["enu_origin"] = {
-                "longitude" : enu_origin["lon"], \
-                "latitude" : enu_origin["lat"], \
-                "elevation" : enu_origin["height"]
+                "longitude": enu_origin["lon"],
+                "latitude": enu_origin["lat"],
+                "elevation": enu_origin["height"]
             }
             t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
             papgt_sensor_info_init(data_dict, pvb_path, frame_data)
             data_dict["tracks"][sdc_track_index] = {
-                "object_id": sdc_track_index, \
-                "object_type": 1, "object_states": [], \
-                "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY, \
+                "object_id": sdc_track_index,
+                "object_type": 1, "object_states": [],
+                "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
                 "roads_on_route": []
             }
 
@@ -313,6 +315,8 @@ def process_one_scene_papgt2uniscene(root_path, s3_path):
         track["destination"] = {"x": last_state["center_x"], "y": last_state["center_y"], "z": last_state["center_z"]}
     data_dict["tracks"] = list(data_dict["tracks"].values())
 
+    # dump unisceneproto
+    os.makedirs(os.path.dirname(save_path), exist_ok=True)
     save_json(save_path, data_dict)
 
     mining(root_path)
@@ -322,7 +326,11 @@ def process_one_scene_papgt2uniscene(root_path, s3_path):
     dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
 
 
-def process_scenes_by_folder(root_path, use_multithread=False, s3_path=None):
+def process_one_scene_papgt2uniscene_muti(args):
+    return process_one_scene_papgt2uniscene(*args)
+
+
+def process_scenes_by_folder(root_path: str, use_multithread: bool = False, s3_path: str = ""):
     if not use_multithread:
         for case in os.listdir(root_path):
             if os.path.isdir(os.path.join(root_path, case)):
@@ -338,9 +346,10 @@ def process_scenes_by_folder(root_path, use_multithread=False, s3_path=None):
 
         pool = mp.Pool(16)
 
-        args = [(os.path.join(root_path, case), os.path.join(s3_path, case)) for case in cases]
-        for res in pool.starmap(process_one_scene_papgt2uniscene, \
-            tqdm(args, total=len(args), desc='Processing Scene')):
+        args = [(os.path.join(root_path, case), os.path.join(s3_path, case))
+                for case in cases]
+        for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene_muti, args),
+                        total=len(args), desc='Processing Scene'):
             pass
 
         pool.close()

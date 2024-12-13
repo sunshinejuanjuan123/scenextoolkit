@@ -61,12 +61,13 @@ class Captured(object):
         pass
 
 
-class img_loader(QThread):
+class ImageLoader(QThread):
     def __init__(self, parent=None, current_case_root=None):
+        # 不可以向QThread中connect对象的构造函数传递parent对象
         self.current_case_root = current_case_root
         self.replay_imgs = {}
         self.img_mapping = {}
-        super(img_loader, self).__init__(parent)
+        super(ImageLoader, self).__init__(parent)
 
     def run(self):
         replay_path = os.path.join(self.current_case_root, "pvbGt", "cameras")
@@ -205,7 +206,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
 
     def load_imgs_thread(self):
         self.img_loader_thread = QThread()
-        self.img_loader = img_loader(current_case_root=self.current_case_root)
+        self.img_loader = ImageLoader(current_case_root=self.current_case_root)
         self.img_loader.moveToThread(self.img_loader_thread)
         self.img_loader_thread.started.connect(self.img_loader.run)
         self.img_loader_thread.start()
@@ -220,6 +221,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
     # 运行simulator仿真并播放
     def start_player_app(self):
 
+        # self.load_imgs()
         self.load_imgs_thread()
         self.load_control()
 

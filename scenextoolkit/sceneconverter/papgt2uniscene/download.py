@@ -9,13 +9,15 @@
 
 """
 import os
+import json
+
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
 from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv
-import json
+from scenextoolkit.utils.exception import exception_handler
 
 
-def download_parser_data(parser_path, save_path, client: WarpedClient, download_sensor=False):
+def download_parser_data(parser_path: str, save_path: str, client: WarpedClient, download_sensor: bool = False):
     """
     下载解析数据
     :param parser_path: 解析器路径
@@ -52,7 +54,8 @@ def download_parser_data(parser_path, save_path, client: WarpedClient, download_
     client.download_file(os.path.join(parser_path, "data-tag.json"), os.path.join(save_path, "data-tag.json"))
 
 
-def download_papgt_data(args):
+@exception_handler
+def download_papgt_data(item: dict, save_path: str, client: WarpedClient, download_sensor: bool = False):
     """
     下载papgt的传感器数据
     :param parser_path: 解析器路径
@@ -62,15 +65,14 @@ def download_papgt_data(args):
     :param download_sensor: 是否下载传感器数据
     :return:
     """
-    item, save_path, client, download_sensor = args
-
-    datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(\
+    datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
         item["meta_json"].replace("meta.json", "data-tag.json"))))
 
     if "refine_anno" in item:
         anno_path = client.fix_prefix(item["refine_anno"])
     else:
         anno_path = client.fix_prefix(item["anno"])
+
     parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
     parser_name = parser_s3Path.split("/")[-1]
     localPath = os.path.join(save_path, parser_name)
@@ -95,11 +97,17 @@ def download_papgt_data(args):
     # 3 下载pvb传感器数据
     client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
     if download_sensor:
-        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"), os.path.join(localPath, "pvbGt", "cameras"))
-        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"), os.path.join(localPath, "pvbGt", "lidar"))
+        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
+                                 os.path.join(localPath, "pvbGt", "cameras"))
+        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
+                                 os.path.join(localPath, "pvbGt", "lidar"))
 
 
-def download_papgt_scene_by_yaml(yaml_path, save_path, aoss_conf_path, use_multithread=False):
+def download_papgt_data_muti(args):
+    return download_papgt_data(*args)
+
+
+def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path: str, use_multithread: bool = False):
     """
     下载yaml文件指定场景下的所有数据
     :param yaml_path: yaml文件路径
@@ -120,10 +128,9 @@ def download_papgt_scene_by_yaml(yaml_path, save_path, aoss_conf_path, use_multi
         from tqdm import tqdm
 
         pool = mp.Pool(16)
-        for res in tqdm(pool.imap_unordered(download_papgt_data, \
-                                            [(clip_data, save_path, client, True) \
-                                            for clip_data in yaml_dict]), \
-                                            total=len(yaml_dict), desc='Downloading files'):
+        for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
+                                            [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
+                        total=len(yaml_dict), desc='Downloading files'):
             pass
         pool.close()
 
@@ -134,4 +141,5 @@ if __name__ == "__main__":
     root_path = "/data/pvbconverter_all/uniscene"
     aoss_conf_path = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf"
 
-    download_papgt_scene_by_yaml(yaml_path, root_path, aoss_conf_path, use_multithread=False)
+    download_papgt_scene_by_yaml(
+        yaml_path, root_path, aoss_conf_path, use_multithread=False)
