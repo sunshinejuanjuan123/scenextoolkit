@@ -39,6 +39,8 @@ TODO
 
 ## 2 快速测试
 
+### 2.1 PapGt2Uniscene
+
 将delivery的pvb数据转化为uniscenes数据。
 -i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
 
@@ -47,6 +49,24 @@ TODO
 ```bash
  python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/
 ```
+
+### 2.2 SceneViewer
+使用可视化工具查看数据状态，支持对papgt原始数据和openx数据进行可视化，路径均指定到数据根目录。
+
+```bash
+ # 原始数据
+ python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+```
+
+![image](./doc/papgt.png)
+
+```bash
+ # uniscenes数据
+ python -m scenextoolkit.sceneviewer.openx_viewer
+```
+
+![image](./doc/openx.png)
+
 
 # Tutorial
 

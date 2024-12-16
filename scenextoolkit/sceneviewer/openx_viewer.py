@@ -86,10 +86,11 @@ class ImageLoader(QThread):
                     img_list.append(os.path.join(replay_path, cam_name, file_name))
 
         rearranged_imgs = []
-        for i in range(len(img_list) // len(CAM_NAMES)):
-            rearranged_imgs += img_list[i::len(img_list) // len(CAM_NAMES)]
+        frames = len(img_list) // len(CAM_NAMES)
+        for i in range(frames):
+            rearranged_imgs += img_list[i::frames]
 
-        pool = mp.Pool(16)
+        pool = mp.Pool()
         for res in tqdm(pool.imap_unordered(MyMainWindow.load_img, rearranged_imgs),
                         total=len(rearranged_imgs), desc='Processing imgs'):
             path, img = res

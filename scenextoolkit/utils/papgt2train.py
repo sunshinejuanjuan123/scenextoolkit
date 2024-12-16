@@ -1,5 +1,6 @@
 import pickle
-import os, sys
+import os
+import sys
 import io
 import json
 import bisect
@@ -59,7 +60,7 @@ class Utils():
         nearest_ind = min(len(arr) - 1, nearest_ind)
         nearest_ind = max(1, nearest_ind)
         nearest_ind = nearest_ind if abs(arr[nearest_ind]-q) < \
-                                abs(arr[nearest_ind-1]-q) else nearest_ind-1
+            abs(arr[nearest_ind-1]-q) else nearest_ind-1
         return nearest_ind
 
     @staticmethod
@@ -313,14 +314,14 @@ def fisheye_lidar2image(bbox_3d, camera_intrinsic, lidar_camera_extrinsic, image
 
 def get_gt_quality(gt_box, bbox2d, intrinsic, extrinsic, image_width, image_height, cam_dist=None):
     quality = None
-    ## get 3d bbox in image
+    # get 3d bbox in image
     if cam_dist is not None:
         bbox_3d_image = fisheye_lidar2image(gt_box, intrinsic, extrinsic, image_width, image_height, cam_dist)
     else:
         bbox_3d_image = lidar2image(gt_box, intrinsic, extrinsic, image_width, image_height)
     if bbox_3d_image is None:
         return None
-    ## calculate
+    # calculate
     tlx_img, tly_img, brx_img, bry_img = bbox2d
     bbox2d = []
     bbox2d.append([tlx_img, tly_img])
@@ -340,12 +341,12 @@ def proc_one_case_pvbgt2train(data_root, dst_path=None):
     ceph_root = data_root
 
     gt_file = load_jsonl(os.path.join(data_root, "pvbGt", "gt.jsonl"))
-    camera_map = {"front_wide_camera": "center_camera_fov120", \
-        "front_main_camera": "center_camera_fov30", "fisheye_right_camera": "right_camera_fov195", \
-        "left_front_camera": "left_front_camera", "left_rear_camera": "left_rear_camera", \
-        "right_front_camera": "right_front_camera", "right_rear_camera": "right_rear_camera", \
-        "rear_main_camera": "rear_camera", "fisheye_left_camera": "left_camera_fov195", \
-        "fisheye_rear_camera": "rear_camera_fov195", "fisheye_front_camera": "front_camera_fov195"}
+    camera_map = {"front_wide_camera": "center_camera_fov120",
+                  "front_main_camera": "center_camera_fov30", "fisheye_right_camera": "right_camera_fov195",
+                  "left_front_camera": "left_front_camera", "left_rear_camera": "left_rear_camera",
+                  "right_front_camera": "right_front_camera", "right_rear_camera": "right_rear_camera",
+                  "rear_main_camera": "rear_camera", "fisheye_left_camera": "left_camera_fov195",
+                  "fisheye_rear_camera": "rear_camera_fov195", "fisheye_front_camera": "front_camera_fov195"}
 
     # generate nv
     datasets = {'infos': []}
@@ -359,7 +360,8 @@ def proc_one_case_pvbgt2train(data_root, dst_path=None):
         timestamp = int(timestamp)
         tag = gt_dict.get('tag', {})
 
-        frame_info = dict(timestamp=timestamp, vehicle_id=gt_dict['vehicle_id'], case_name=gt_dict['case_name'], tag=tag, gt_boxes=[], gt_names=[], gt_scores3d=[], gt_qualities=[], velocity=[], track_id=[], attribute=[], center2lidar=np.eye(4).tolist(), radars=None, cams=dict(), scene="")
+        frame_info = dict(timestamp=timestamp, vehicle_id=gt_dict['vehicle_id'], case_name=gt_dict['case_name'], tag=tag, gt_boxes=[], gt_names=[], gt_scores3d=[
+        ], gt_qualities=[], velocity=[], track_id=[], attribute=[], center2lidar=np.eye(4).tolist(), radars=None, cams=dict(), scene="")
         frame_info['ego2global_translation'] = np.array(gt_dict['ego2global_transformation_matrix'])[:3, 3].tolist()
         frame_info['ego2global_rotation'] = Rotation.from_matrix(np.array(gt_dict['ego2global_transformation_matrix'])[:3, :3]).as_quat().tolist()
         frame_info['radars'] = None if 'radars' not in gt_dict['sensors'] else gt_dict['sensors']['radars']
@@ -439,7 +441,7 @@ def dump_train_json_local(datasets, data_path, part=0, dst_path=None):
     ann_paths = []
     clip_map = {}
     clip_index = -1
-    for i, info in tqdm(enumerate(datasets['infos'])):
+    for i, info in tqdm(enumerate(datasets['infos']), total=len(datasets['infos'])):
         if info['case_name'] not in clip_map:
             clip_index += 1
             clip_map[info['case_name']] = clip_index
@@ -455,19 +457,32 @@ def dump_train_json_local(datasets, data_path, part=0, dst_path=None):
     json.dump(ann_paths, open(os.path.join(f'{data_path}/index/', 'ann_paths.json'), 'w'))
 
 
+def prepare_single_case_training_data(data_path, s3_path):
+
+    dataset = proc_one_case_pvbgt2train(data_path, os.path.join(s3_path, "pvbGt"))
+    dump_train_json_local(dataset, os.path.join(data_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
+
+
+# if __name__ == "__main__":
+#     aoss_conf_path = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf"
+#     ceph_client = WarpedClient(aoss_conf_path)
+#     data_path = sys.argv[1]
+#     s3_path = sys.argv[2]
+#     data_deliver = json.load(open(data_path))[0]
+
+#     # s3_path = "private_cloud:s3://e2e-metric/zjh_metric/case_00000000"  # s3 path # None # "private_cloud:s3://e2e-metric/zjh_metric/case_00000000"
+
+#     root = os.path.dirname(data_path)
+
+#     os.makedirs(os.path.join(root, "pvbGt"), exist_ok=True)
+
+#     ceph_client.download_file(ceph_client.fix_prefix(data_deliver['refine_anno']), os.path.join(root, "pvbGt", "gt.jsonl"))
+
+#     dataset = proc_one_case_pvbgt2train(root, os.path.join(s3_path, "pvbGt"))
+#     dump_train_json_local(dataset, os.path.join(os.path.dirname(data_path), "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
+
 if __name__ == "__main__":
-    aoss_conf_path = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/aoss.conf"
-    ceph_client = WarpedClient(aoss_conf_path)
+
     data_path = sys.argv[1]
-    data_deliver = json.load(open(data_path))[0]
-
-    s3_path = "private_cloud:s3://e2e-metric/zjh_metric/case_00000000"  # s3 path # None # "private_cloud:s3://e2e-metric/zjh_metric/case_00000000"
-
-    root = os.path.dirname(data_path)
-
-    os.makedirs(os.path.join(root, "pvbGt"), exist_ok=True)
-
-    ceph_client.download_file(ceph_client.fix_prefix(data_deliver['refine_anno']), os.path.join(root, "pvbGt", "gt.jsonl"))
-
-    dataset = proc_one_case_pvbgt2train(root, os.path.join(s3_path, "pvbGt"))
-    dump_train_json_local(dataset, os.path.join(os.path.dirname(data_path), "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
+    s3_path = sys.argv[2]
+    prepare_single_case_training_data(data_path, s3_path)

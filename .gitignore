@@ -10,4 +10,8 @@ build
 dist
 
 *.png
+!doc/*.png
+*.jpg
+!doc/*.jpg
 *.mp4
+!doc/*.mp4

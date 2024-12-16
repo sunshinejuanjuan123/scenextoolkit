@@ -83,7 +83,7 @@ def parser_ego_state_fro_csv(csv_data: pd.DataFrame):
 
 
 def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
-
+    """初始化传感器信息"""
     # 相机外参使用自车坐标系而不是相机坐标系
     data_dict["cameras"] = {}
     for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
@@ -118,7 +118,7 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
 
 
 def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_id: int, timestamp_uni: float):
-    """将传感器数据从frame_data中提取出来"""
+    """提取每一帧的传感器数据"""
     sensor_frame = {}
     sensor_frame["frame_id"] = sensor_frame_id
     sensor_frame_id += 1
