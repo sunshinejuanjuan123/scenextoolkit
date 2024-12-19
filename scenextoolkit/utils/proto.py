@@ -9,7 +9,7 @@ def pvb_extrinsics_matrix_to_params(matrix):
     rotation_matrix = matrix[:3, :3]
     translation = matrix[:3, 3]
     r = R.from_matrix(rotation_matrix)
-    return {'quaternion': {'w': r.as_quat()[3], 'x': r.as_quat()[0], 'y': r.as_quat()[1], 'z': r.as_quat()[2]}, \
+    return {'quaternion': {'w': r.as_quat()[3], 'x': r.as_quat()[0], 'y': r.as_quat()[1], 'z': r.as_quat()[2]},
             'translation': {'x': translation[0], 'y': translation[1], 'z': translation[2]}}
 
 
@@ -55,4 +55,4 @@ def list_to_point(point):
 
 
 def list_to_quaternion(quaternion):
-    return {'w': quaternion[0], 'x': quaternion[1], 'y': quaternion[2], 'z': quaternion[3]}
+    return {'w': quaternion[3], 'x': quaternion[0], 'y': quaternion[1], 'z': quaternion[2]}

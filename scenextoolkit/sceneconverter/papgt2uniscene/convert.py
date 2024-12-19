@@ -21,7 +21,7 @@ from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extri
 from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
 from mapxtoolkit.utils.transform import Transform
 from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
-from scenextoolkit.utils.papgt2train import proc_one_case_pvbgt2train, dump_train_json_local
+from scenextoolkit.sceneconverter.uniscene2detr3d import proc_one_case_pvbgt2detr3d, dump_train_json_local
 from scenextoolkit.utils.exception import exception_handler
 
 
@@ -321,7 +321,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
 
     mining(root_path)
 
-    dataset = proc_one_case_pvbgt2train(root_path, os.path.join(s3_path, "pvbGt"))
+    dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
 
     dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
 
