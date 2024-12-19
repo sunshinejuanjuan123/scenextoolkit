@@ -93,6 +93,25 @@ class Camera:
         self.extrinsic = np.linalg.inv(extrinsic)  # 相机到世界坐标的变换矩阵
 
 
+class Lidar:
+    def __init__(self, data, lidar_name, source: AvailableSource, data_folder) -> None:
+        source = AvailableSource(source)
+
+        if source == AvailableSource.PVBGT:
+            self._init_from_pvbgt(data, data_folder, lidar_name)
+
+    def _init_from_pvbgt(self, data, data_folder, lidar_name):
+        self.pcd_path = data["sensors"]["lidar"][lidar_name]["data_path"]
+        if data_folder is not None:
+            self.pcd_path = os.path.join(data_folder, self.pcd_path)
+
+        import open3d as o3d
+
+        pcd = o3d.io.read_point_cloud(self.pcd_path)
+
+        self.points = np.asarray(pcd.points)
+
+
 def rotation_matrix_from_quaternion(qw: float, qx: float, qy: float, qz: float):
     """ 将四元数转换为旋转矩阵 """
     return np.array([
@@ -196,8 +215,10 @@ def is_within_image(points_2d, image_width, image_height):
 
 def process_one_frame(data, camera_name, data_folder, source: AvailableSource):
 
+    # ========== CAMERA ==========
     camera = Camera(data, camera_name, source, data_folder)
 
+    # ========== BBOX ==========
     if source == AvailableSource.PVBGT:
         objects = data["Objects"]
 
@@ -308,14 +329,14 @@ if __name__ == '__main__':
     # 当前指的是通过 uniad_nuscenes_converter 转出的数据
     # 数据地址
     # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
-    source = AvailableSource.NUSCENES
-    data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
-    data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
-    data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
-    data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.json"
+    # source = AvailableSource.NUSCENES
+    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
+    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
+    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
+    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.json"
 
-    # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
-    # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
-    camera_name = "CAM_FRONT"
+    # # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
+    # # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
+    # camera_name = "CAM_FRONT"
 
-    main(data_path, camera_name, source, index=None, interval=500)
+    main(data_path, camera_name, source, index=None, interval=100)
