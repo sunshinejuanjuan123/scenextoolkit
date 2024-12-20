@@ -1,5 +1,6 @@
 from scipy.spatial.transform import Rotation as R
 from enum import Enum
+import numpy as np
 
 
 def pvb_extrinsics_matrix_to_params(matrix):
@@ -56,3 +57,37 @@ def list_to_point(point):
 
 def list_to_quaternion(quaternion):
     return {'w': quaternion[3], 'x': quaternion[0], 'y': quaternion[1], 'z': quaternion[2]}
+
+
+def extract_matrix_from_proto_cam(cam):
+
+    intrinsic_param = cam["intrinsic"]
+    extrinsic_param = cam["extrinsic"]
+
+    intrinsic_matrix = [[intrinsic_param["fx"], 0, intrinsic_param["cx"]],
+                        [0, intrinsic_param["fy"], intrinsic_param["cy"]],
+                        [0, 0, 1]]
+    distortion = [] if not "distortion" in intrinsic_param else intrinsic_param["distortion"]
+
+    quat = extrinsic_param["quaternion"]
+    tran = extrinsic_param["translation"]
+    extrinsic_matrix = np.identity(4)
+    extrinsic_matrix[:3, :3] = R.from_quat([quat["x"], quat["y"], quat["z"], quat["w"]]).as_matrix()
+    extrinsic_matrix[:3, 3] = [tran["x"], tran["y"], tran["z"]]
+
+    return intrinsic_matrix, distortion, extrinsic_matrix
+
+
+def proto_type_to_pvb_label(obj_type):
+    if obj_type == ObjectType.TYPE_PEDESTRIAN.value:
+        return "PEDESTRIAN_NORMAL"
+    elif obj_type == ObjectType.TYPE_CYCLIST.value:
+        return "CYCLIST_MOTOR"
+    elif obj_type == ObjectType.TYPE_TRUCK.value:
+        return "VEHICLE_TRUCK"
+    elif obj_type == ObjectType.TYPE_VEHICLE.value:
+        return "VEHICLE_CAR"
+    elif obj_type == ObjectType.TYPE_OBSTACLE.value:
+        return "OBSTACLE"
+    else:
+        return "OTHER"

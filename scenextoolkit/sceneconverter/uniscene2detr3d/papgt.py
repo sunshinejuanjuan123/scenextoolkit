@@ -368,6 +368,8 @@ def proc_one_case_pvbgt2detr3d(data_root, dst_path=None):
         frame_info['ego_velocity'] = [0, 0, 0] if gt_dict['ego_velocity'] is None else gt_dict['ego_velocity']
         if 'valid' in gt_dict:
             frame_info['valid'] = gt_dict['valid']
+            if not gt_dict['valid']:
+                continue
         if 'manual' in gt_dict:
             frame_info['manual'] = gt_dict['manual']
         for cam_name, cam_info in gt_dict['sensors']['cameras'].items():
