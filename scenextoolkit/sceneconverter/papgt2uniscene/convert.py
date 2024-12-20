@@ -215,7 +215,7 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
         obj_frame["acceleration_x"] = 0
         obj_frame["acceleration_y"] = 0
         obj_frame["valid"] = True
-        obj_frame["position_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array([px, py, pz])))
+        obj_frame["position_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix), np.array([px, py, pz, 1]))[:3])
         obj_frame["velocity_from_ego"] = list_to_point(np.dot(np.linalg.inv(ego_matrix[:3, :3]), np.array(obj_velocity)))
         obj_frame["heading_from_ego"] = ey - Rotation.from_quat(ego_quaternion).as_euler("xyz", False)[2]
         obj_frame["pvb_attributes"] = json.dumps(obj["attribute"])
@@ -265,6 +265,10 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
     timestamp_np = np.array(list(gps_result.keys()))
 
     for frame_data in anno_gts:
+
+        if not frame_data["valid"]:
+            continue
+
         timestamp = int(frame_data["timestamp"] / 1e6)
 
         # 找到最近的时间戳
