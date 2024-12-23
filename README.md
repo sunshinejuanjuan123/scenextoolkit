@@ -66,27 +66,27 @@ pytest
 ```bash
  python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
 ```
-<img src="./doc/sceneviewer/pvbgtpnc.png" width=60%>
+<img src="./doc/sceneviewer/pvbgtpnc.png" width=75%>
 
 #### pvbGt::Camera
 ```bash
- python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+ python -m scenextoolkit.viewer.bbox_viewer
 ```
-<img src="./doc/sceneviewer/pvbgtcamera.png" width=60%>
+<img src="./doc/sceneviewer/pvbgtcamera.png" width=75%>
 
 #### pvbGt::Lidar
 ```bash
- python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+ python -m scenextoolkit.viewer.lidar_viewer
 ```
 
-<img src="./doc/sceneviewer/pvbgtlidar.png" width=60%>
+<img src="./doc/sceneviewer/pvbgtlidar.png" width=75%>
 
 #### UniScene
 ```bash
  python -m scenextoolkit.sceneviewer.openx_viewer
 ```
 
-<img src="./doc/sceneviewer/openx.png" width=60%>
+<img src="./doc/sceneviewer/openx.png" width=75%>
 
 
 
