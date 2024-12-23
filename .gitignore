@@ -11,6 +11,7 @@ dist
 
 *.png
 !doc/*.png
+!doc/sceneviewer/*.png
 *.jpg
 !doc/*.jpg
 *.mp4

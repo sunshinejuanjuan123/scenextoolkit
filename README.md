@@ -25,21 +25,30 @@ Table of Contents
 
 
 # SceneXToolkit
-本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换等功能。
 
 ## 1 主要功能
+
+本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换等功能。
 
 # Quick Start
 
 ## 1 安装方式
 
 ```
-TODO
+pip3 install . --no-deps --ignore-installed --force-reinstall
 ```
 
 ## 2 快速测试
 
-### 2.1 PapGt2Uniscene
+# Tutorial
+
+```sh
+# TODO
+pytest
+```
+
+## 2.1 SceneConverter
+### PapGt2Uniscene
 
 将delivery的pvb数据转化为uniscenes数据。
 -i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
@@ -53,25 +62,38 @@ TODO
 ### 2.2 SceneViewer
 使用可视化工具查看数据状态，支持对papgt原始数据和openx数据进行可视化，路径均指定到数据根目录。
 
+#### pvbGt::PnC
 ```bash
- # 原始数据
+ python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+```
+<img src="./doc/sceneviewer/pvbgtpnc.png" width=60%>
+
+#### pvbGt::Camera
+```bash
+ python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+```
+<img src="./doc/sceneviewer/pvbgtcamera.png" width=60%>
+
+#### pvbGt::Lidar
+```bash
  python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
 ```
 
-![image](./doc/papgt.png)
+<img src="./doc/sceneviewer/pvbgtlidar.png" width=60%>
 
+#### UniScene
 ```bash
- # uniscenes数据
  python -m scenextoolkit.sceneviewer.openx_viewer
 ```
 
-![image](./doc/openx.png)
+<img src="./doc/sceneviewer/openx.png" width=60%>
 
 
-# Tutorial
+
+
+# FAQ
+
 
 ```
 TODO
 ```
-
-# FAQ

@@ -263,7 +263,7 @@ if __name__ == "__main__":
     # pvbgt
     data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
     # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
     # nuscenes
@@ -276,5 +276,5 @@ if __name__ == "__main__":
     pcd_files, objects_sequence = get_data(data_path)
 
     visualizer = PointCloudVisualizer()
-    visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1)
-    # visualizer.plot(pcd_files, objects_sequence, index=5)
+    # visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1)
+    visualizer.plot(pcd_files, objects_sequence, index=5)
