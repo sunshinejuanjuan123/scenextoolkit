@@ -50,7 +50,7 @@ pytest
 ## 2.1 SceneConverter
 ### PapGt2Uniscene
 
-将delivery的pvb数据转化为uniscenes数据。
+<span style="color:red;">[DONE]</span> 将delivery的pvb数据转化为uniscenes数据。
 -i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
 
 可以使用Logxtoolkit -d 命令来可视化e2e_data.json文件。
@@ -59,22 +59,42 @@ pytest
  python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/
 ```
 
+### Nuscenes2Uniscene
+<span style="color:green;">[TBD]</span> 开源数据接入
+
+### Uniscenes2Detr3D
+<span style="color:red;">[DONE]</span> 车端评测数据
+
+### PapGt2UniAD
+<span style="color:red;">[DONE]</span>
+
+### Uniscenes2UniAD
+<span style="color:blue;">[TBD]</span> 车端评测数据
+
+### UniAD2UniScene
+<span style="color:blue;">[TBD]</span>
+
+### VD2UniScene
+<span style="color:blue;">[TBD]</span>
+
+
+
 ### 2.2 SceneViewer
 使用可视化工具查看数据状态，支持对papgt原始数据和openx数据进行可视化，路径均指定到数据根目录。
 
-#### pvbGt::PnC
+#### PAP::pvbGt::PnC
 ```bash
  python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
 ```
 <img src="./doc/sceneviewer/pvbgtpnc.png" width=75%>
 
-#### pvbGt::Camera
+#### PAP::pvbGt::Camera
 ```bash
  python -m scenextoolkit.viewer.bbox_viewer
 ```
 <img src="./doc/sceneviewer/pvbgtcamera.png" width=75%>
 
-#### pvbGt::Lidar
+#### PAP::pvbGt::Lidar
 ```bash
  python -m scenextoolkit.viewer.lidar_viewer
 ```
