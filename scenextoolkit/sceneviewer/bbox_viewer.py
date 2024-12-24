@@ -4,12 +4,17 @@
 @Author: lihan1@senseauto.com
 @Date: 2024-12-18 16:27:12
 @Desc: 
+
+notice: 暂时只支持 nuscenes 的数据格式，后续以模式方式支持pvbGt。
+
 """
 
 import os
 import cv2
 import json
 import numpy as np
+
+from scipy.spatial.transform import Rotation as R
 
 from enum import Enum, unique
 
@@ -43,8 +48,14 @@ class Actor:
         self.roll, self.pitch, self.yaw = bbox3d[6:]
 
     def _init_from_nuscenes(self, bbox: list):
-        self.x, self.y, self.z = bbox[:3]
-        self.dx, self.dy, self.dz,  = bbox[3:6]
+        # 左手系转右手系
+        self.y = -bbox[0]
+        self.x = bbox[1]
+        self.z = bbox[2]
+        self.dy = bbox[3]
+        self.dx = bbox[4]
+        self.dz = bbox[5]
+
         self.roll, self.pitch = 0, 0
         self.yaw = -bbox[6]
 
@@ -89,8 +100,11 @@ class Camera:
         extrinsic[:3, :3] = rotation_matrix
         extrinsic[:3, 3] = sensor2ego_translation
 
-        self.extrinsic = extrinsic
-        self.extrinsic = np.linalg.inv(extrinsic)  # 相机到世界坐标的变换矩阵
+        # 转为世界坐标系下的sensor2lidar
+        cor_matrix = np.identity(4)
+        cor_matrix[:3, :3] = R.from_euler('x', 90, degrees=True).as_matrix()
+
+        self.extrinsic = np.linalg.inv(cor_matrix @ extrinsic)  # 相机到世界坐标的变换矩阵
 
 
 class Lidar:
@@ -186,9 +200,9 @@ def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
 def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np.ndarray) -> np.ndarray:
     """ 投影3D点到2D图像 """
     points_3d_h = np.hstack((points_3d, np.ones((points_3d.shape[0], 1))))  # 转换为齐次坐标
-    points_cam = (extrinsic @ points_3d_h.T).T  # 世界坐标到相机坐标
+    # 世界系转相机系
+    points_cam = (extrinsic @ np.array([[0, -1, 0, 0], [0, 0, -1, 0],  [1, 0, 0, 0], [0, 0, 0, 1]]) @ points_3d_h.T).T
     points_cam = points_cam[:, :3]  # 去掉齐次坐标
-
     # 仅保留在相机前方的点
     in_front = points_cam[:, 2] > 0
     points_cam = points_cam[in_front]
@@ -309,34 +323,34 @@ def main(data_path: str, camera_name: str, source: AvailableSource, index: int =
 
 
 if __name__ == '__main__':
-    # ========== MODE 1: PVBGT ==========
-    # 即 PVB 交付原始数据
-    source = AvailableSource.PVBGT
-    data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
-    data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
+    # # ========== MODE 1: PVBGT ==========
+    # # 即 PVB 交付原始数据
+    # source = AvailableSource.PVBGT
+    # data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
+    # # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
-    # 'center_camera_fov120', 'center_camera_fov30',
-    # 'front_camera_fov195', 'left_camera_fov195',
-    # 'left_front_camera', 'left_rear_camera',
-    # 'rear_camera', 'rear_camera_fov195',
-    # 'right_camera_fov195', 'right_front_camera',
-    # 'right_rear_camera'
-    camera_name = "center_camera_fov30"
+    # # 'center_camera_fov120', 'center_camera_fov30',
+    # # 'front_camera_fov195', 'left_camera_fov195',
+    # # 'left_front_camera', 'left_rear_camera',
+    # # 'rear_camera', 'rear_camera_fov195',
+    # # 'right_camera_fov195', 'right_front_camera',
+    # # 'right_rear_camera'
+    # camera_name = "center_camera_fov30"
 
     # ========== MODE 2: NUSCENES ==========
     # 当前指的是通过 uniad_nuscenes_converter 转出的数据
     # 数据地址
     # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
-    # source = AvailableSource.NUSCENES
+    source = AvailableSource.NUSCENES
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
-    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.json"
+    data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
 
-    # # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
-    # # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
-    # camera_name = "CAM_FRONT"
+    # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
+    # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
+    camera_name = "CAM_FRONT"
 
     main(data_path, camera_name, source, index=None, interval=100)

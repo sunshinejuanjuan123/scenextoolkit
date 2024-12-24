@@ -4,6 +4,9 @@
 @Author: lihan1@senseauto.com
 @Date: 2024-12-19 17:29:00
 @Desc: 
+
+notice: 暂时只支持 nuscenes 的数据格式，后续以模式方式支持pvbGt。
+
 """
 
 import os
@@ -121,8 +124,10 @@ class PointCloudVisualizer:
             width, length, height = bbox3d[3:6]
             roll, pitch, yaw = bbox3d[6:9]
 
-            center = np.array([x, y, z])
+            # 左手系转右手系
+            center = np.array([y, -x, z])
             size = [length, width, height]
+
             rotation = rotation_matrix_from_euler(yaw, pitch, roll)
             bbox = create_bbox(center, size, rotation)
             self._bounding_boxes.append(bbox)
@@ -173,7 +178,7 @@ def rotation_matrix_from_euler(yaw, pitch, roll):
     """
     根据欧拉角生成旋转矩阵，并修正偏差。
     """
-    yaw = yaw - np.pi / 2  # 修正偏航角，减去 90°
+    yaw = -yaw  # 左手系转右手系
     cy, sy = np.cos(yaw), np.sin(yaw)
     cp, sp = np.cos(pitch), np.sin(pitch)
     cr, sr = np.cos(roll), np.sin(roll)
@@ -197,6 +202,9 @@ def load_pcd_data(bin_file: str):
     # 加载二进制文件 (假设每行包含 x, y, z, intensity)
     point_cloud = np.fromfile(bin_file, dtype=np.float32).reshape(-1, 5)
     points = point_cloud[:, :3]  # 取 x, y, z
+
+    # 将点云从左手系转换为右手系
+    points = (np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]) @ points.T).T
 
     # 创建 Open3D 点云
     pcd = o3d.geometry.PointCloud()
@@ -261,9 +269,9 @@ def get_data(data_path: str):
 if __name__ == "__main__":
 
     # pvbgt
-    data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
-    data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
     # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
     # nuscenes
@@ -271,10 +279,10 @@ if __name__ == "__main__":
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.json"
     # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
-    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.json"
+    data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
 
     pcd_files, objects_sequence = get_data(data_path)
 
     visualizer = PointCloudVisualizer()
-    # visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1)
-    visualizer.plot(pcd_files, objects_sequence, index=5)
+    visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1)
+    # visualizer.plot(pcd_files, objects_sequence, index=5)
