@@ -60,6 +60,8 @@ class Camera:
         cam._intrinsic_matrix[0, 2] = proto_info["intrinsic"]["cx"]
         cam._intrinsic_matrix[1, 2] = proto_info["intrinsic"]["cy"]
 
+        return cam
+
     def set_shape(self, width, height):
 
         self._width = width
