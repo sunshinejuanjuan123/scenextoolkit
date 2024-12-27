@@ -17,7 +17,7 @@ def exception_handler(func):
         tb_string = ""
         for frame in traceback.extract_tb(e.__traceback__):
             tb_string += '  File: {}, Line: {}, in: {}\n    {}\n'.format(frame[0], frame[1], frame[2], frame[3])
-        logger.error('Exception occurred in {}\n{}'.format(func.__name__, tb_string))
+        logger.error('Exception {} occurred in {}\n{}'.format(str(e), func.__name__, tb_string))
 
     def wrapped_func(*args, **kwargs):
         try:
