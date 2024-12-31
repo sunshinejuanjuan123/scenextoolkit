@@ -61,7 +61,10 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
                              obj_state['length'], obj_state['width'], obj_state['height'],
                              obj_state['heading_from_ego']]
             obj['velocity'] = [vel_to_ego['x'], vel_to_ego['y'], vel_to_ego['z']]
-            obj['attribute'] = json.loads(obj_state['pvb_attributes'])
+            try:
+                obj['attribute'] = json.loads(obj_state['pvb_attributes'])
+            except json.decoder.JSONDecodeError:
+                obj['attribute'] = {}
 
     cam_infos = {}
     for cam in cam_list:
@@ -114,11 +117,7 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
             if cam_name in camera_map.keys():
                 cam_name = camera_map[cam_name]
 
-            cam_timestamp = os.path.basename(img_file_path).split('.')[0]
-            if cam_timestamp.startswith('camera'):
-                cam_timestamp = cam_timestamp.split('_')[1]
-            cam_timestamp += '0' * (19 - len(cam_timestamp))
-            cam_timestamp = int(cam_timestamp)
+            cam_timestamp = int(sensor_frame['timestamp']*1e9)
 
             if dst_path is None:
                 image_path = os.path.join(ceph_root, img_file_path)
