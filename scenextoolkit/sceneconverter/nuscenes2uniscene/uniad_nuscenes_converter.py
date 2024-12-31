@@ -124,8 +124,8 @@ def create_nuscenes_infos(root_path,
     from nuscenes.can_bus.can_bus_api import NuScenesCanBus
     print(version, root_path)
     nusc = NuScenes(version=version, dataroot=root_path, verbose=True)
-    # nusc_can_bus = NuScenesCanBus(dataroot=can_bus_root_path)
-    nusc_can_bus = None
+    nusc_can_bus = NuScenesCanBus(dataroot=can_bus_root_path)
+    # nusc_can_bus = None
     from nuscenes.utils import splits
     available_vers = ['v1.0-trainval', 'v1.0-test', 'v1.0-mini']
     assert version in available_vers
@@ -321,8 +321,8 @@ def _fill_trainval_infos(nusc,
         lidar_path, boxes, _ = nusc.get_sample_data(lidar_token)
 
         mmcv.check_file_exist(lidar_path)
-        # can_bus = _get_can_bus_info(nusc, nusc_can_bus, sample)
-        can_bus = None
+        can_bus = _get_can_bus_info(nusc, nusc_can_bus, sample)
+        # can_bus = None
         ##
         info = {
             'lidar_path': lidar_path,
@@ -806,9 +806,9 @@ def generate_record(ann_rec: dict, x1: float, y1: float, x2: float, y2: float,
 
 
 if __name__ == "__main__":
-    create_nuscenes_infos("/data/sets/nuscenes",
-                          "/data/sets/nuscenes",
-                          "/data/sets/nuscenes",
+    create_nuscenes_infos("/data/nuscene/data",
+                          "/data/nuscene/data",
+                          "/data/nuscene/data",
                           "nuscenes",
                           version="v1.0-mini"
                           )

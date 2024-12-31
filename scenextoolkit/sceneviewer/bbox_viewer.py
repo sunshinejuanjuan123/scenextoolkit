@@ -3,7 +3,7 @@
 """
 @Author: lihan1@senseauto.com
 @Date: 2024-12-18 16:27:12
-@Desc: 
+@Desc:
 
 notice: 暂时只支持 nuscenes 的数据格式，后续以模式方式支持pvbGt。
 
@@ -49,8 +49,8 @@ class Actor:
 
     def _init_from_nuscenes(self, bbox: list):
         # 左手系转右手系
-        self.y = -bbox[0]
         self.x = bbox[1]
+        self.y = -bbox[0]
         self.z = bbox[2]
         self.dy = bbox[3]
         self.dx = bbox[4]
@@ -103,8 +103,11 @@ class Camera:
         # 转为世界坐标系下的sensor2lidar
         cor_matrix = np.identity(4)
         cor_matrix[:3, :3] = R.from_euler('x', 90, degrees=True).as_matrix()
-
-        self.extrinsic = np.linalg.inv(cor_matrix @ extrinsic)  # 相机到世界坐标的变换矩阵
+        odom_extr = cor_matrix @ extrinsic
+        odom_extr[:3, 3] = np.array([extrinsic[1, 3], -extrinsic[0, 3], extrinsic[2, 3]])
+        cam_extr = odom_extr
+        cam_extr[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ cam_extr[:3, :3]
+        self.extrinsic = np.linalg.inv(cam_extr)  # 相机到世界坐标的变换矩阵
 
 
 class Lidar:
@@ -201,7 +204,7 @@ def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np
     """ 投影3D点到2D图像 """
     points_3d_h = np.hstack((points_3d, np.ones((points_3d.shape[0], 1))))  # 转换为齐次坐标
     # 世界系转相机系
-    points_cam = (extrinsic @ np.array([[0, -1, 0, 0], [0, 0, -1, 0],  [1, 0, 0, 0], [0, 0, 0, 1]]) @ points_3d_h.T).T
+    points_cam = (extrinsic @ points_3d_h.T).T
     points_cam = points_cam[:, :3]  # 去掉齐次坐标
     # 仅保留在相机前方的点
     in_front = points_cam[:, 2] > 0
@@ -215,7 +218,6 @@ def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np
 
     points_2d_h = (intrinsic @ points_cam.T).T  # 相机坐标到像素坐标
     points_2d = points_2d_h[:, :2] / points_2d_h[:, 2:]  # 齐次归一化
-
     return points_2d
 
 
@@ -339,18 +341,20 @@ if __name__ == '__main__':
     # # 'right_rear_camera'
     # camera_name = "center_camera_fov30"
 
-    # ========== MODE 2: NUSCENES ==========
-    # 当前指的是通过 uniad_nuscenes_converter 转出的数据
-    # 数据地址
-    # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
-    source = AvailableSource.NUSCENES
-    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
-    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
-    # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
-    data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
+    # # ========== MODE 2: NUSCENES ==========
+    # # 当前指的是通过 uniad_nuscenes_converter 转出的数据
+    # # 数据地址
+    # # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
+    # source = AvailableSource.NUSCENES
+    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
+    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
+    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
+    # data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
 
-    # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
-    # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
-    camera_name = "CAM_FRONT"
+    # # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
+    # # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
+    # camera_name = "CAM_FRONT"
+
+    # ========== MODE 3: UNISCENE ==========
 
     main(data_path, camera_name, source, index=None, interval=100)

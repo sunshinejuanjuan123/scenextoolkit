@@ -39,6 +39,20 @@ class Camera:
         return cam
 
     @staticmethod
+    def from_pvbgt(cam_id, cam_name, cam_info):
+
+        cam = Camera()
+        cam._camera_id = cam_id
+        cam._camera_name = cam_name
+        cam._camera_model = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
+        cam._intrinsic_matrix = np.array(cam_info["camera_intrinsic"])
+        cam._extrinsic_matrix = np.array(cam_info["extrinsic"])
+        cam._extrinsic_matrix[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam._extrinsic_matrix[:3, :3]
+        cam._dist_coeffs = np.array(cam_info["camera_dist"]).flatten().tolist()
+
+        return cam
+
+    @staticmethod
     def from_proto_info(proto_info):
         cam = Camera()
         cam._camera_id = proto_info["camera_id"]
@@ -101,10 +115,15 @@ class Camera:
 
         return cam_dict
 
-    def get_camera_coordinate_extrinsic(self):
+    def get_camera_coordinate_extrinsic_camera_to_ego(self):
         extrinsic_matrix = self._extrinsic_matrix.copy()
-        extrinsic_matrix[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]])@extrinsic_matrix[:3, :3]
+        extrinsic_matrix[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ extrinsic_matrix[:3, :3]
         return extrinsic_matrix
+
+    def get_camera_coordinate_extrinsic_ego_to_image(self):
+        w2c = self.get_camera_coordinate_extrinsic_camera_to_ego()
+        c2i = self._intrinsic_matrix @ np.linalg.inv(w2c)
+        return c2i
 
 
 class Lidar:
@@ -116,4 +135,9 @@ class Lidar:
     @staticmethod
     def from_nuscenes_uniad(lidar_id, lidar_name, lidar_info):
         # TODO: 需要实现
-        pass
+        raise NotImplementedError
+
+    @staticmethod
+    def from_pvbgt():
+        # TODO: 需要实现
+        raise NotImplementedError
