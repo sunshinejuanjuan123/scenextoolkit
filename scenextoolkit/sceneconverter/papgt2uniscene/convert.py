@@ -53,7 +53,7 @@ def calculate_body_velocity(global_velocity: np.ndarray, roll: float, pitch: flo
     return body_velocity
 
 
-def parser_ego_state_fro_csv(csv_data: pd.DataFrame):
+def parser_ego_state_fro_csv(csv_data: pd.DataFrame, use_GCJ02: bool = False):
     """从csv中解析出 ego_state:
     llh: 经纬度坐标
     velocity: 速度  主车坐标系下的速度
@@ -74,7 +74,7 @@ def parser_ego_state_fro_csv(csv_data: pd.DataFrame):
         velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
 
         result[timestammp] = {
-            "llh": Transform().WGS2GCJ(list(llh)),
+            "llh": Transform().WGS2GCJ(list(llh)) if use_GCJ02 else list(llh),
             "velocity": list(velocity),  # 无需转换
             "enu_velocity": list(enu_velocity),  # 无需转换
             "pose": list(rpy)
@@ -91,7 +91,8 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
         cam_dict["camera_id"] = i
         cam_dict["camera_name"] = cam_name
         cam_dict["camera_model"] = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
-        img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
+        folder = "/".join(os.path.join(pvb_path, cam_info["data_path"]).split("/")[:-1])
+        img = Image.open(os.path.join(folder, os.listdir(folder)[0]))
         cam_dict["width"] = img.size[0]
         cam_dict["height"] = img.size[1]
         cam_dict["intrinsic"] = pvb_intrinsics_matrix_to_params(cam_info["camera_intrinsic"])
@@ -329,6 +330,8 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
 
     dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
 
+    return True
+
 
 def process_one_scene_papgt2uniscene_muti(args):
     return process_one_scene_papgt2uniscene(*args)
@@ -348,12 +351,17 @@ def process_scenes_by_folder(root_path: str, use_multithread: bool = False, s3_p
             if os.path.isdir(os.path.join(root_path, case)):
                 cases.append(case)
 
-        pool = mp.Pool(16)
+        pool = mp.Pool(8)
 
         args = [(os.path.join(root_path, case), os.path.join(s3_path, case))
                 for case in cases]
         for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene_muti, args),
                         total=len(args), desc='Processing Scene'):
+            if res != True:
+                print("Processing Error:", res)
+                cmd = "rm -rf %s" % os.path.join(root_path, case)
+                print(cmd)
+                os.system("rm -rf %s" % os.path.join(root_path, case))
             pass
 
         pool.close()

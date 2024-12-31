@@ -13,7 +13,7 @@ import json
 
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
-from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv
+from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv, is_in_sensetime_hdmap_boundary, get_sensetime_hdmap, hdmap_tencent_to_sensetime
 from scenextoolkit.utils.exception import exception_handler
 
 
@@ -42,10 +42,20 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
     client.copy_tree_2_local(os.path.join(parser_path, "ved"), os.path.join(save_path, "ved"))
 
     # 4 下载切片地图
-    if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
-        client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
+    # if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
+    #     client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
+    # else:
+    #     raise NotImplementedError
+
+    if is_in_sensetime_hdmap_boundary(os.path.join(save_path, "ved", "bynav_inspva.csv")):
+        get_sensetime_hdmap(os.path.join(save_path, "ved", "bynav_inspva.csv"), dst_path=os.path.join(save_path, "clip_hdmap.json"))
     else:
-        get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
+        if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
+            client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
+        else:
+            raise NotImplementedError
+            # get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
+        hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
 
     # 5 下载自车信息
     client.copy_tree_2_local(os.path.join(parser_path, "canbus"), os.path.join(save_path, "canbus"))
@@ -65,42 +75,53 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
     :param download_sensor: 是否下载传感器数据
     :return:
     """
-    datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
-        item["meta_json"].replace("meta.json", "data-tag.json"))))
+    try:
+        datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
+            item["meta_json"].replace("meta.json", "data-tag.json"))))
 
-    if "refine_anno" in item:
-        anno_path = client.fix_prefix(item["refine_anno"])
-    else:
-        anno_path = client.fix_prefix(item["anno"])
+        if "refine_anno" in item:
+            anno_path = client.fix_prefix(item["refine_anno"])
+        else:
+            anno_path = client.fix_prefix(item["anno"])
 
-    parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
-    parser_name = parser_s3Path.split("/")[-1]
-    localPath = os.path.join(save_path, parser_name)
-    pvbLocalPath = os.path.join(localPath, "pvbGt")
+        parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+        parser_name = parser_s3Path.split("/")[-1]
+        localPath = os.path.join(save_path, parser_name)
+        pvbLocalPath = os.path.join(localPath, "pvbGt")
 
-    os.makedirs(localPath, exist_ok=True)
-    with open(os.path.join(localPath, "data-src.json"), "w") as f:
-        json.dump(item, f)
+        os.makedirs(localPath, exist_ok=True)
+        with open(os.path.join(localPath, "data-src.json"), "w") as f:
+            json.dump(item, f)
 
-    os.makedirs(pvbLocalPath, exist_ok=True)
-    with open(os.path.join(pvbLocalPath, "data-tag.json"), "w") as f:
-        json.dump(datatag_json, f)
+        os.makedirs(pvbLocalPath, exist_ok=True)
+        with open(os.path.join(pvbLocalPath, "data-tag.json"), "w") as f:
+            json.dump(datatag_json, f)
 
-    os.makedirs(localPath, exist_ok=True)
+        os.makedirs(localPath, exist_ok=True)
 
-    # 1 下载解析数据
-    download_parser_data(parser_s3Path, os.path.join(localPath, "pilotGtParser"), client, False)
+        # 1 下载解析数据
+        download_parser_data(parser_s3Path, os.path.join(localPath, "pilotGtParser"), client, False)
 
-    # 2 下载标注数据
-    client.download_file(anno_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
+        # 2 下载标注数据
+        client.download_file(anno_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
 
-    # 3 下载pvb传感器数据
-    client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
-    if download_sensor:
-        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
-                                 os.path.join(localPath, "pvbGt", "cameras"))
-        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
-                                 os.path.join(localPath, "pvbGt", "lidar"))
+        # 3 下载pvb传感器数据
+        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
+        if download_sensor:
+            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
+                                     os.path.join(localPath, "pvbGt", "cameras"))
+            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
+                                     os.path.join(localPath, "pvbGt", "lidar"))
+        else:
+            for cam in client.list(os.path.join(os.path.dirname(anno_path), "cameras")):
+                client.download_first_object(os.path.join(os.path.dirname(anno_path), "cameras", cam),
+                                             os.path.join(localPath, "pvbGt", "cameras", cam))
+    except Exception as e:
+        print("Processing Error")
+        cmd = "rm -rf %s" % localPath
+        print(cmd)
+        os.system("rm -rf %s" % localPath)
+        raise e
 
 
 def download_papgt_data_muti(args):
@@ -122,14 +143,14 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
     yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
         for item in yaml_dict:
-            download_papgt_data(item, save_path, client, True)
+            download_papgt_data(item, save_path, client, False)
     else:
         import multiprocessing as mp
         from tqdm import tqdm
 
         pool = mp.Pool(16)
         for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
-                                            [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
+                                            [(clip_data, save_path, client, False) for clip_data in yaml_dict]),
                         total=len(yaml_dict), desc='Downloading files'):
             pass
         pool.close()
