@@ -38,6 +38,26 @@ Table of Contents
 pip3 install . --no-deps --ignore-installed --force-reinstall
 ```
 
+安装依赖：
+```bash
+wget https://quark.aoss.cn-sh-01.sensecoreapi-oss.cn/quarkoss/release/sdk/aoss-python-sdk-2.2.6.tar.gz
+tar -zxvf aoss-python-sdk-2.2.6.tar.gz
+cd aoss-python-sdk-2.2.6
+pip3 install .
+
+python -m pip install mapxtoolkit logxtoolkit xdataproto xdatalabel -i https://repo.sensetime.com/repository/pypi/simple/
+
+# dirty
+python -m pip install easydict
+
+git clone https://gitlab.senseauto.com/flow/logxminingsdk 
+cd logxminingsdk
+pip3 install .
+
+# 需对 numpy 降级
+
+```
+
 ## 2 快速测试
 
 # Tutorial
@@ -52,6 +72,12 @@ pytest
 
 <span style="color:red;">[DONE]</span> 将delivery的pvb数据转化为uniscenes数据。
 -i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
+
+NOTE:
+```bash
+# 如在使用了自建图区域数据，需要执行：
+sudo senseauto-pkm map_sync
+```
 
 可以使用Logxtoolkit -d 命令来可视化e2e_data.json文件。
 
