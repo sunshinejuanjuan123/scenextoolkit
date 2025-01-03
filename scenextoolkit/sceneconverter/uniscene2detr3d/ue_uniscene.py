@@ -1,24 +1,8 @@
-import pickle
 import os
 import sys
-import io
 import json
-import bisect
-import math
-import copy
-from posixpath import split
 import numpy as np
-import scipy.spatial as spt
-from shapely.geometry import Polygon
-from datetime import datetime
-# from petrel_client.client import Client
 from scipy.spatial.transform import Rotation
-from tqdm import tqdm
-# from utils import to_pap
-import easydict
-import yaml
-from datetime import datetime
-from tqdm import tqdm
 
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_jsonl, load_json
