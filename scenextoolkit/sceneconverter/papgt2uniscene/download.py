@@ -15,6 +15,7 @@ from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
 from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv, is_in_sensetime_hdmap_boundary, get_sensetime_hdmap, hdmap_tencent_to_sensetime
 from scenextoolkit.utils.exception import exception_handler
+from scenextoolkit.config.map import delivery_mapping, SenseautoHDMap
 
 
 def download_parser_data(parser_path: str, save_path: str, client: WarpedClient, download_sensor: bool = False):
@@ -47,7 +48,7 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
     # else:
     #     raise NotImplementedError
 
-    if is_in_sensetime_hdmap_boundary(os.path.join(save_path, "ved", "bynav_inspva.csv")):
+    if is_in_sensetime_hdmap_boundary(os.path.join(save_path, "ved", "bynav_inspva.csv")) or SenseautoHDMap.force_target_map is True:
         get_sensetime_hdmap(os.path.join(save_path, "ved", "bynav_inspva.csv"), dst_path=os.path.join(save_path, "clip_hdmap.json"))
     else:
         if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
@@ -139,6 +140,11 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
     """
 
     client = WarpedClient(aoss_conf_path)
+
+    for key in delivery_mapping:
+        if key in yaml_path:
+            SenseautoHDMap.map_path = delivery_mapping[key]
+            SenseautoHDMap.force_target_map = True
 
     yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
