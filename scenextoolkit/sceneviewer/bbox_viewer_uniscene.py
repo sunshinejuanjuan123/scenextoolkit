@@ -13,8 +13,12 @@ import os
 import cv2
 import json
 import numpy as np
+import open3d as o3d
 
 from scipy.spatial.transform import Rotation as R
+
+import matplotlib as mpl
+import matplotlib.cm as cm
 
 from enum import Enum, unique
 
@@ -24,7 +28,7 @@ from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Track as TrackObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
 from scenextoolkit.scenequery.elements import Cameras as CamerasObj
-from scenextoolkit.scenequery.elements import Images as ImagesObj
+from scenextoolkit.scenequery.elements import SensorData as ImagesObj
 
 
 @unique
@@ -47,50 +51,6 @@ class Actor:
         self.x, self.y, self.z = obj._position_from_ego['x'], obj._position_from_ego['y'], obj._position_from_ego['z']
         self.dx, self.dy, self.dz = obj._shape
         self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
-
-
-class Camera:
-    def __init__(self, data: dict, camera_name: str, source: AvailableSource, data_folder: str = None) -> None:
-        source = AvailableSource(source)
-
-        if source == AvailableSource.PVBGT:
-            self._init_from_pvbgy(data, data_folder, camera_name)
-
-        elif source == AvailableSource.NUSCENES:
-            self._init_from_nuscenes(data, data_folder, camera_name)
-
-    def _init_from_pvbgy(self, data, data_folder, camera_name):
-        self.intrinsic: np.ndarray = np.array(data["sensors"]["cameras"][camera_name]["camera_intrinsic"])
-        self.extrinsic: np.ndarray = np.array(data["sensors"]["cameras"][camera_name]["extrinsic"])
-
-        self.image_path = data["sensors"]["cameras"][camera_name]["data_path"]
-        if data_folder is not None:
-            self.image_path = os.path.join(data_folder, self.image_path)
-
-    def _init_from_nuscenes(self, data, data_folder, camera_name):
-        cam_data = data["cams"][camera_name]
-        self.image_path = cam_data["data_path"]
-
-        if data_folder is not None:
-            self.image_path = os.path.join(data_folder, '..', self.image_path)
-
-        self.intrinsic = np.array(cam_data["cam_intrinsic"])
-
-        # 使用 sensor2lidar
-        sensor2ego_translation = np.array(cam_data["sensor2lidar_translation"])
-        rotation_matrix = np.array(cam_data["sensor2lidar_rotation"])
-        extrinsic = np.eye(4)
-        extrinsic[:3, :3] = rotation_matrix
-        extrinsic[:3, 3] = sensor2ego_translation
-
-        # 转为世界坐标系下的sensor2lidar
-        cor_matrix = np.identity(4)
-        cor_matrix[:3, :3] = R.from_euler('x', 90, degrees=True).as_matrix()
-        odom_extr = cor_matrix @ extrinsic
-        odom_extr[:3, 3] = np.array([extrinsic[1, 3], -extrinsic[0, 3], extrinsic[2, 3]])
-        cam_extr = odom_extr
-        cam_extr[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ cam_extr[:3, :3]
-        self.extrinsic = np.linalg.inv(cam_extr)  # 相机到世界坐标的变换矩阵
 
 
 def rotation_matrix_from_euler(roll, pitch, yaw, radian: bool = True):
@@ -155,7 +115,7 @@ def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
     return corners
 
 
-def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np.ndarray) -> np.ndarray:
+def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np.ndarray, pcd=False) -> np.ndarray:
     """ 投影3D点到2D图像 """
     points_3d_h = np.hstack((points_3d, np.ones((points_3d.shape[0], 1))))  # 转换为齐次坐标
     # 世界系转相机系
@@ -166,14 +126,14 @@ def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np
     points_cam = points_cam[in_front]
 
     if len(points_cam) == 0:  # 如果所有点都在相机后方
-        return None
+        return None, None
 
-    if not all(in_front):
-        return None
+    if not all(in_front) and not pcd:
+        return None, None
 
     points_2d_h = (intrinsic @ points_cam.T).T  # 相机坐标到像素坐标
     points_2d = points_2d_h[:, :2] / points_2d_h[:, 2:]  # 齐次归一化
-    return points_2d
+    return points_2d, in_front
 
 
 def is_within_image(points_2d, image_width, image_height):
@@ -196,8 +156,26 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
 
     bounding_lines = []
 
+    pcd_file = os.path.join(data_folder, images._lidars_by_timestamp[timestamp])
+    pcd = o3d.io.read_point_cloud(pcd_file)
+    pcd2d, indicate1 = project_to_image(np.array(pcd.points), camera._intrinsic_matrix,
+                                        np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()), pcd=True)
+    indicate2 = ((0 <= pcd2d[:, 0]) & (pcd2d[:, 0] < image_width) &
+                 (0 <= pcd2d[:, 1]) & (pcd2d[:, 1] < image_height))
+    pcd2d = pcd2d[indicate2]
+
+    norm = mpl.colors.Normalize(vmin=0, vmax=100)
+    cmap = cm.hot
+    m = cm.ScalarMappable(norm=norm, cmap=cmap)
+    distances = np.linalg.norm(np.array(pcd.points), axis=1)[indicate1][indicate2]
+
+    pcd2d_color = m.to_rgba(distances)
+    for point, color in zip(pcd2d, pcd2d_color):
+        cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=4)
+
     # 遍历每个对象并绘制边界框
     for obj in scenario.get_tracks_by_time(timestamp):
+
         actor = Actor(obj)
 
         center_ego = np.array([actor.x, actor.y, actor.z])  # 世界坐标中心点
@@ -206,7 +184,8 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
         rotated_corners = (actor.rotation_matrix @ actor.corner_points.T).T + center_ego  # 旋转并平移到中心点
 
         # 将顶点投影到图像平面
-        points_2d = project_to_image(rotated_corners, camera._intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
+        points_2d, _ = project_to_image(rotated_corners, camera._intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
+
         if points_2d is None:
             continue
 
@@ -302,5 +281,5 @@ if __name__ == '__main__':
     # ========== MODE 3: UNISCENE ==========
 
     data_path = '/data/pvbconverter_wenbo/2024_09_02_12_21_40_pilotGtParser/plannerGt/unisceneproto.json'
-    camera_name = 'center_camera_fov120'
+    camera_name = 'left_front_camera'
     main(data_path, camera_name, index=None, interval=100)

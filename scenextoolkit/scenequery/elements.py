@@ -153,23 +153,37 @@ class Cameras(BaseElement):
         return cameras
 
 
-class Images(BaseElement):
+class SensorData(BaseElement):
     def __init__(self):
         self._images_by_timestamp = {}
+        self._lidars_by_timestamp = {}
+        self._frame_ids = []
+        self._timestamps = []
 
     @staticmethod
-    def from_proto_info(proto_info: dict) -> 'Images':
-        images = Images()
+    def from_proto_info(proto_info: dict) -> 'SensorData':
+        sensor_data = SensorData()
         for sensor_frame in proto_info['sensor_frames']:
-            images._images_by_timestamp[sensor_frame['timestamp']] = {}
+            sensor_data._images_by_timestamp[sensor_frame['timestamp']] = {}
             for image in sensor_frame['camera_data']:
-                images._images_by_timestamp[sensor_frame['timestamp']][image['sensor_id']] = image['file_path']
-        return images
+                sensor_data._images_by_timestamp[sensor_frame['timestamp']][image['sensor_id']] = image['file_path']
+            for lidar in sensor_frame['lidar_data']:
+                sensor_data._lidars_by_timestamp[sensor_frame['timestamp']] = lidar['file_path']
+            sensor_data._frame_ids.append(sensor_frame['frame_id'])
+            sensor_data._timestamps.append(sensor_frame['timestamp'])
+        return sensor_data
 
     def get_proto_info(self):
-        images = {}
-        images['sensor_frames'] = [sensor_frame for sensor_frame in self._images_by_timestamp.values()]
-        return images
+        sensor_datas = []
+        for timestamp in self._timestamps:
+            sensor_data = {}
+            sensor_data['frame_id'] = self._frame_ids[self._timestamps.index(timestamp)]
+            sensor_data['timestamp'] = timestamp
+            sensor_data['camera_data'] = [{'sensor_id': cam_id, 'file_path': img}
+                                          for cam_id, img in self._images_by_timestamp[timestamp].items()]
+            sensor_data['lidar_data'] = [{'sensor_id': -1, 'file_path': self._lidars_by_timestamp[timestamp]}] if timestamp in self._lidars_by_timestamp else []
+            sensor_datas.append(sensor_data)
+        return sensor_datas
 
 
 class Lidar(BaseElement):
@@ -206,7 +220,7 @@ class ObjectState(BaseElement):
         self.quaternion = [0, 0, 0, 1]
 
     @staticmethod
-    def from_proto_info(proto_info):
+    def from_proto_info(proto_info: dict) -> 'ObjectState':
         object_state = ObjectState()
         object_state._timestamp = proto_info['timestamp']
         object_state._center_pos = [proto_info['center_x'], proto_info['center_y'], proto_info['center_z']]
@@ -223,7 +237,7 @@ class ObjectState(BaseElement):
                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
         return object_state
 
-    def get_proto_info(self):
+    def get_proto_info(self) -> dict:
         object_state = {}
         object_state['timestamp'] = self._timestamp
         object_state['center_x'] = self._center_pos[0]
@@ -254,6 +268,15 @@ class ObjectState(BaseElement):
         if self._pvb_attributes is not {}:
             object_state['pvb_attributes'] = json.dumps(self._pvb_attributes)
         return object_state
+
+    def get_bbox(self, length=9):
+        """
+        :res 3D bbox: [x, y, z, l, w, h, 0, 0, heading]
+        """
+        bbox = [self._position_from_ego['x'], self._position_from_ego['y'], self._position_from_ego['z'],
+                self._shape[0], self._shape[1], self._shape[2],
+                0, 0, self._heading_from_ego]
+        return bbox
 
 
 class Track(BaseElement):
@@ -334,4 +357,4 @@ if __name__ == '__main__':
     data = json.load(open('/data/pvbconverter_wenbo/2024_09_02_12_21_40_pilotGtParser/plannerGt/unisceneproto.json'))
     print(Scenario.from_proto_info(data).get_tracks_by_time(data['timestamps_seconds'][0]))
     print(Cameras.from_proto_info(data).get_proto_info())
-    print(Images.from_proto_info(data).get_proto_info())
+    print(SensorData.from_proto_info(data).get_proto_info())
