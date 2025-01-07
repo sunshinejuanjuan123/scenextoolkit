@@ -176,7 +176,7 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
     obj_frame["position_from_ego"] = list_to_point(np.zeros(3))
     obj_frame["velocity_from_ego"] = list_to_point(np.zeros(3))
     obj_frame["heading_from_ego"] = 0
-    obj_frame["pvb_attributes"] = ""
+    obj_frame["pvb_attributes"] = "{}"
     obj_frame["quaternion"] = list_to_quaternion(Rotation.from_euler("xyz", gps_data["pose"], False).as_quat())
 
     data_dict["tracks"][sdc_track_index]["object_states"].append(obj_frame)

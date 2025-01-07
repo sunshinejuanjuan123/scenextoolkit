@@ -162,7 +162,7 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
             # xyz = xyz + (obj_matrix @ shift_under_obj)[:3]
             # print(xyz)
             # print(obj_info['heading'] - ego_obj_state['heading'])
-            frame_info['gt_boxes'].append(xyz.tolist() + obj_info['lwh'] + [obj_info['heading'] - ego_obj_state['heading']])
+            frame_info['gt_boxes'].append(xyz.tolist() + obj_info['lwh'] + [-(obj_info['heading'] - ego_obj_state['heading'])])
             frame_info['gt_names'].append(obj_info['label'])
             frame_info['gt_scores3d'].append(1.0)
             frame_info['velocity'].append(obj_info['velocity'])

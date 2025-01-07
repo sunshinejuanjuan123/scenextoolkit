@@ -59,6 +59,35 @@ def list_to_quaternion(quaternion):
     return {'w': quaternion[3], 'x': quaternion[0], 'y': quaternion[1], 'z': quaternion[2]}
 
 
+def extract_matrix_from_proto_cam_ue(cam):
+
+    intrinsic_param = cam["intrinsic"]
+    extrinsic_param = cam["extrinsic"]
+
+    intrinsic_matrix = [[intrinsic_param["fx"], 0, intrinsic_param["cx"]],
+                        [0, intrinsic_param["fy"], intrinsic_param["cy"]],
+                        [0, 0, 1]]
+    distortion = [] if not "distortion" in intrinsic_param else intrinsic_param["distortion"]
+
+    quat = extrinsic_param["quaternion"]
+    tran = extrinsic_param["translation"]
+
+    extrinsic_matrix = np.identity(4)
+    extrinsic_matrix[:3, :3] = R.from_quat([quat["x"], quat["y"], quat["z"], quat["w"]]).as_matrix()
+    extrinsic_matrix[:3, 3] = [tran["x"], tran["y"], tran["z"] / 2]
+    extrinsic_matrix[:3, :3] = np.matmul(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]), extrinsic_matrix[:3, :3])
+
+    euler = R.from_matrix(extrinsic_matrix[:3, :3]).as_euler("xyz")
+    euler = [-euler[0], euler[1], -euler[2]]
+    extrinsic_matrix[:3, :3] = R.from_euler("xyz", euler).as_matrix()
+
+    print(np.array(euler)/np.pi*180)
+    print([tran["x"], -tran["y"], tran["z"]])
+    print(R.from_matrix(extrinsic_matrix[:3, :3]).as_quat())
+
+    return intrinsic_matrix, distortion, extrinsic_matrix
+
+
 def extract_matrix_from_proto_cam(cam):
 
     intrinsic_param = cam["intrinsic"]

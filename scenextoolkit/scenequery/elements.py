@@ -63,6 +63,39 @@ class Camera(BaseElement):
         return cam
 
     @staticmethod
+    def from_ue_proto_info(proto_info):
+        cam = Camera()
+        cam._camera_id = proto_info['camera_id']
+        cam._camera_name = proto_info['camera_name']
+        cam._camera_model = proto_info['camera_model']
+        cam._width = proto_info['width']
+        cam._height = proto_info['height']
+        cam._dist_coeffs = proto_info['intrinsic']['distortion']
+
+        cam._extrinsic_matrix = np.identity(4)  # under自车右手系
+        quat = proto_info['extrinsic']['quaternion']
+        trsl = proto_info['extrinsic']['translation']
+
+        extrinsic_matrix = np.identity(4)
+        extrinsic_matrix[:3, :3] = R.from_quat([quat["x"], quat["y"], quat["z"], quat["w"]]).as_matrix()
+        extrinsic_matrix[:3, 3] = [trsl["x"], trsl["y"], trsl["z"]]
+        extrinsic_matrix[:3, :3] = np.matmul(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]), extrinsic_matrix[:3, :3])
+
+        euler = R.from_matrix(extrinsic_matrix[:3, :3]).as_euler("xyz")
+        euler = [-euler[0], euler[1], -euler[2]]
+        extrinsic_matrix[:3, :3] = R.from_euler("xyz", euler).as_matrix()
+
+        cam._extrinsic_matrix = extrinsic_matrix
+
+        cam._intrinsic_matrix = np.identity(3)
+        cam._intrinsic_matrix[0, 0] = proto_info['intrinsic']['fx']
+        cam._intrinsic_matrix[1, 1] = proto_info['intrinsic']['fy']
+        cam._intrinsic_matrix[0, 2] = proto_info['intrinsic']['cx']
+        cam._intrinsic_matrix[1, 2] = proto_info['intrinsic']['cy']
+
+        return cam
+
+    @staticmethod
     def from_proto_info(proto_info):
         cam = Camera()
         cam._camera_id = proto_info['camera_id']
@@ -141,10 +174,13 @@ class Cameras(BaseElement):
         self._cameras = {}
 
     @staticmethod
-    def from_proto_info(proto_info: dict) -> 'Cameras':
+    def from_proto_info(proto_info: dict, ue=False) -> 'Cameras':
         cameras = Cameras()
         for camera in proto_info['cameras']:
-            cameras._cameras[camera['camera_name']] = Camera.from_proto_info(camera)
+            if not ue:
+                cameras._cameras[camera['camera_name']] = Camera.from_proto_info(camera)
+            else:
+                cameras._cameras[camera['camera_name']] = Camera.from_ue_proto_info(camera)
         return cameras
 
     def get_proto_info(self):
@@ -232,7 +268,7 @@ class ObjectState(BaseElement):
         object_state._position_from_ego = proto_info['position_from_ego'] if 'position_from_ego' in proto_info else None
         object_state._velocity_from_ego = proto_info['velocity_from_ego'] if 'velocity_from_ego' in proto_info else None
         object_state._heading_from_ego = proto_info['heading_from_ego'] if 'heading_from_ego' in proto_info else None
-        object_state._pvb_attributes = json.loads(proto_info['pvb_attributes']) if 'pvb_attributes' in proto_info and proto_info['pvb_attributes'] is not "" else None
+        object_state._pvb_attributes = json.loads(proto_info['pvb_attributes']) if ('pvb_attributes' in proto_info and proto_info['pvb_attributes'] != "") else None
         object_state.quaternion = [proto_info['quaternion']['x'], proto_info['quaternion']['y'],
                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
         return object_state
@@ -331,6 +367,7 @@ class Scenario(BaseElement):
 
     def __init__(self):
         self._tracks = {}
+        self._sdc_track_index = -1
 
     @staticmethod
     def from_pvbgt(object_id, object_type, state):
@@ -339,6 +376,7 @@ class Scenario(BaseElement):
     @staticmethod
     def from_proto_info(proto_info: dict) -> 'Scenario':
         scenario = Scenario()
+        scenario._sdc_track_index = proto_info['sdc_track_index']
         for track in proto_info['tracks']:
             scenario._tracks[track['object_id']] = Track.from_proto_info(track)
         return scenario
@@ -346,11 +384,12 @@ class Scenario(BaseElement):
     def get_proto_info(self):
         scenario = {}
         scenario['tracks'] = [track.get_proto_info() for track in self._tracks.values()]
+        scenario['sdc_track_index'] = self._sdc_track_index
         return scenario
 
     def get_tracks_by_time(self, timestamp):
-        return [track._object_states_by_frame[timestamp] for track in self._tracks.values()
-                if timestamp in track._object_states_by_frame]
+        return {track._object_id: track._object_states_by_frame[timestamp] for track in self._tracks.values()
+                if timestamp in track._object_states_by_frame}
 
 
 if __name__ == '__main__':
