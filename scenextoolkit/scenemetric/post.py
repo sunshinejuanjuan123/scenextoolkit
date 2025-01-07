@@ -12,10 +12,10 @@ import subprocess
 
 import numpy as np
 
-TLN_RESOLUTION = (int(640*2), int(360*2))
+TLNN_RESOLUTION = (int(640*2), int(360*2))
 
 
-def create_grid_image(image_paths, grid_size=(3, 3), cell_size=TLN_RESOLUTION):
+def create_grid_image(image_paths, grid_size=(3, 3), cell_size=TLNN_RESOLUTION):
     """
     将7张图片按三行三列拼接为一张图片。
     :param image_paths: 图片路径列表

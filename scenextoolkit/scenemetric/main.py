@@ -15,7 +15,7 @@ from scenextoolkit.scenemetric.model import TwinLiteNet
 
 
 OVERLAY_ALPHA = 0.4
-TLN_RESOLUTION = (int(640*2), int(360*2))
+TLNN_RESOLUTION = (int(640*2), int(360*2))
 
 
 def pred_YOLO(model: YOLO, image):
@@ -56,10 +56,10 @@ def pred_TLNN(model: TwinLiteNet, image):
 def process_single_image(model_TLNN, model_YOLO, image_path, save_path):
     image = cv2.imread(image_path)
 
-    overlay = pred_TLNN(model_TLNN, cv2.resize(image, TLN_RESOLUTION))
+    overlay = pred_TLNN(model_TLNN, cv2.resize(image, TLNN_RESOLUTION))
     image = pred_YOLO(model_YOLO, image)
 
-    img = cv2.resize(image, TLN_RESOLUTION)
+    img = cv2.resize(image, TLNN_RESOLUTION)
     img = cv2.addWeighted(overlay, OVERLAY_ALPHA, img, 1 - OVERLAY_ALPHA, 0)
 
     cv2.imwrite(save_path, img)
