@@ -232,7 +232,7 @@ def is_within_image(points_2d, image_width, image_height):
                   (0 <= points_2d[:, 1]) & (points_2d[:, 1] < image_height))
 
 
-def process_one_frame(data, camera_name, data_folder, source: AvailableSource, lanelines: list):
+def process_one_frame(data, camera_name, data_folder, source: AvailableSource, lanelines: list = [], drivableareas: list = []):
 
     # ========== CAMERA ==========
     camera = Camera(data, camera_name, source, data_folder)
@@ -300,16 +300,61 @@ def process_one_frame(data, camera_name, data_folder, source: AvailableSource, l
         for i in range(len(points_2d)-1):
             projected_lanelines.append((tuple(points_2d[i]), tuple(points_2d[i+1])))
 
+    projected_drivableareas = []
+
+    for area in drivableareas:
+        # 将顶点投影到图像平面
+        area3d = np.hstack([area, np.zeros((area.shape[0], 1))])
+        points_2d = project_to_image(area3d, camera.intrinsic, camera.extrinsic)
+        if points_2d is None:
+            continue
+
+        # 在图像上绘制3D边界框
+        points_2d = points_2d.astype(int)
+        projected_drivableareas.append(points_2d)
+
     for start_, end_ in bounding_lines:
         cv2.line(image, start_, end_, (0, 255, 0), 2)
 
     for start_, end_ in projected_lanelines:
         cv2.line(image, start_, end_, (255, 10, 10), 8)
 
+    overlay = image.copy()
+
+    for projected_drivablearea in projected_drivableareas:
+        # 对所有点进行裁剪，超出边界的点限制到图像边界上
+        clipped_area = np.array([
+            clip_point_to_image(point, image.shape[1], image.shape[0]) for point in projected_drivablearea
+        ])
+
+        # print("Clipped Points:", clipped_area)
+
+        # 确保裁剪后的点数足够绘制多边形
+        if len(clipped_area) < 3:
+            print("Not enough points to draw polygon. Skipping...")
+            continue
+
+        cv2.fillPoly(overlay, [projected_drivablearea], color=(255, 10, 10))
+
+    # 将半透明层叠加到原图像
+    alpha = 0.2  # 设置透明度，范围在 0.0（完全透明）到 1.0（不透明）
+    cv2.addWeighted(overlay, alpha, image, 1 - alpha, 0, image)
+
     # 缩小图像尺寸到原来的50%
     # image = cv2.resize(image, (image_width // 2, image_height // 2))
 
     return image
+
+
+def clip_point_to_image(point, image_width, image_height):
+    """
+    将点限制在图像范围内。
+    如果点超出边界，裁剪到边界上。
+    """
+    x, y = point
+    x = max(0, min(x, image_width - 1))  # 裁剪到 [0, image_width - 1]
+    y = max(0, min(y, image_height - 1))  # 裁剪到 [0, image_height - 1]
+    return [x, y]
 
 
 def main(data_path: str, camera_name: str, source: AvailableSource, index: int = None, interval: int = 100):
@@ -354,11 +399,13 @@ def main(data_path: str, camera_name: str, source: AvailableSource, index: int =
         if viewer is not None:
             # TODO 计算地图区域
             viewer.update_current_state(current_idx+idx)
-            lanelines = viewer.move_lanelines(viewer.current_lines)
+            lanelines = viewer.convert_enu_to_ego(viewer.nearby_lines)
+            drivableareas = viewer.convert_enu_to_ego([*viewer.nearby_junctions, *viewer.nearby_sections])
         else:
             lanelines = []
+            drivableareas = []
 
-        image = process_one_frame(data, camera_name, data_folder, source, lanelines)
+        image = process_one_frame(data, camera_name, data_folder, source, lanelines, drivableareas)
 
         cv2.imshow("3D Bounding Boxes", image)  # 显示图像
 
@@ -379,8 +426,8 @@ if __name__ == '__main__':
     source = AvailableSource.PVBGT
     data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
     # # 'center_camera_fov120', 'center_camera_fov30',
     # # 'front_camera_fov195', 'left_camera_fov195',

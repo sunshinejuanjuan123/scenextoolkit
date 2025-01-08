@@ -13,7 +13,7 @@ import jsonlines
 import numpy as np
 import pandas as pd
 
-from typing import List
+from typing import List, Union
 
 from matplotlib import pyplot as plt
 from matplotlib.collections import LineCollection
@@ -70,12 +70,18 @@ class PAPGTViewer:
         self.rotation_matrix = np.array([[cos_rg, -sin_rg], [sin_rg, cos_rg]])
 
     def _update_current_submap(self, cur_x, cur_y):
+        DISTANCE = 150
+
         self.current_section = self.query.get_current_section((cur_x, cur_y))
         self.current_junction = self.query.get_current_junction((cur_x, cur_y))
-        self.current_lines = set()
 
+        self.nearby_junctions: List[Sense.Junction] = [self.hdmap.get_junction(jid) for jid in self.query.get_range_junction_ids((cur_x, cur_y), distance=DISTANCE)]
+        self.nearby_junctions = [jun for jun in self.nearby_junctions if jun is not None]
+
+        self.nearby_lines = set()
         self.nearby_sections: List[Sense.Section] = []
-        nearby_section_ids = self.query.get_range_section_ids((cur_x, cur_y), distance=100)
+
+        nearby_section_ids = self.query.get_range_section_ids((cur_x, cur_y), distance=DISTANCE)
 
         for nearby_section_id in nearby_section_ids:
 
@@ -84,8 +90,10 @@ class PAPGTViewer:
                 # 当前在路段上时尝试导航到临近车道
                 route_ids, _ = self.routing.get_routing(self.current_section._id, nearby_section_id, level='section')
                 if route_ids is None:
-                    # 排除掉不通的路段
-                    continue
+                    route_ids, _ = self.routing.get_routing(nearby_section_id, self.current_section._id, level='section')
+                    if route_ids is None:
+                        # 排除掉不通的路段
+                        continue
 
                 if len(set(route_ids) - set(nearby_section_ids)) > 0:
                     # 排除掉途径非临近路段的车道
@@ -103,16 +111,19 @@ class PAPGTViewer:
                 for lane in current_section.lanes:
                     for line in [lane.left_line, lane.right_line, current_section.left_boundary_line, current_section.right_boundary_line]:  # 为简化代码，会重复判断
                         if (line is not None) and (not line.is_virtual):
-                            self.current_lines.add(line)
+                            self.nearby_lines.add(line)
 
-    def move_lanelines(self, lines: List[Sense.Line]):
+    def convert_enu_to_ego(self, lines: List[Union[Sense.Line, Sense.Junction, Sense.Section]]):
         # 用于存储所有的线条
         all_lines = []
 
         # 遍历所有车道线
         for line in lines:
             # 获取车道线的几何信息
-            geometry = line.geometry
+            if isinstance(line, Sense.Section):
+                geometry = [*line.left_boundary_line.geometry, *reversed(line.right_boundary_line.geometry)]
+            else:
+                geometry = line.geometry
 
             # 车道线的所有点
             points = np.array([[point.x, point.y] for point in geometry])
@@ -136,7 +147,7 @@ class PAPGTViewer:
     def _visualize_lane_lines(self, lines, frame_idx):
         """在 XY 平面绘制所有车道线，并增加平移和旋转操作，使用 LineCollection 提高绘图效率"""
 
-        all_lines = self.move_lanelines(lines)
+        all_lines = self.convert_enu_to_ego(lines)
 
         # 创建 LineCollection 对象
         lc = LineCollection(all_lines, colors=self.LANE_LINE_COLOR, linestyles='--', linewidths=1)
