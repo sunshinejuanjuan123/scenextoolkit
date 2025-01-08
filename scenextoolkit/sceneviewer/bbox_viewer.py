@@ -357,25 +357,12 @@ def clip_point_to_image(point, image_width, image_height):
     return [x, y]
 
 
-def make_mapgt(timestamp_ns: int, lines: List[np.ndarray], areas: List[np.ndarray]) -> dict:
-    return {
-        "timestamp_ns": timestamp_ns,
-        "lane_lines": [line.tolist() for line in lines],
-        "drivable_areas": [area.tolist() for area in areas],
-    }
-
-
 def main(data_path: str,
          camera_name: str,
          source: AvailableSource,
          index: int = None,
-         interval: int = 100,
-         save_mapgt_path: str = None,
+         interval: int = 100
          ):
-
-    if save_mapgt_path is not None:
-        os.makedirs(os.path.dirname(save_mapgt_path), exist_ok=True)
-        mapgt_file = open(save_mapgt_path, 'w')
 
     # 加载 JSON 文件
     data_folder = os.path.dirname(data_path)
@@ -416,13 +403,8 @@ def main(data_path: str,
             data = datastr
 
         if viewer is not None:
-            # TODO 计算地图区域
             viewer.update_current_state(current_idx+idx)
-            lanelines = viewer.convert_enu_to_ego(viewer.nearby_lines)
-            drivableareas = viewer.convert_enu_to_ego([*viewer.nearby_junctions, *viewer.nearby_sections])
-            mapgt_file.write(json.dumps(make_mapgt(data['timestamp'], lanelines, drivableareas), separators=(',', ':')))
-            mapgt_file.write("\n")
-
+            lanelines, drivableareas = viewer.get_current_submap()
         else:
             lanelines = []
             drivableareas = []
@@ -438,7 +420,6 @@ def main(data_path: str,
         if cv2.waitKey(interval) & 0xFF == ord('q'):  # 每帧间隔1秒，按'q'退出
             break
 
-    mapgt_file.close()
     cv2.waitKey(0)
     cv2.destroyAllWindows()
 
@@ -450,9 +431,7 @@ if __name__ == '__main__':
     data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
-
-    save_mapgt_path = os.path.join(os.path.dirname(data_path), "../mapGt/gt.jsonl")
+    data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
     # # 'center_camera_fov120', 'center_camera_fov30',
     # # 'front_camera_fov195', 'left_camera_fov195',
@@ -478,4 +457,4 @@ if __name__ == '__main__':
 
     # ========== MODE 3: UNISCENE ==========
 
-    main(data_path, camera_name, source, index=None, interval=100, save_mapgt_path=save_mapgt_path)
+    main(data_path, camera_name, source, index=None, interval=100)

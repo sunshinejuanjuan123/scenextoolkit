@@ -8,6 +8,7 @@
 
 import os
 import sys
+import json
 import jsonlines
 
 import numpy as np
@@ -68,6 +69,11 @@ class PAPGTViewer:
         sin_rg = np.sin(self.cur_yaw)
 
         self.rotation_matrix = np.array([[cos_rg, -sin_rg], [sin_rg, cos_rg]])
+
+    def get_current_submap(self):
+        lanelines = self.convert_enu_to_ego(self.nearby_lines)
+        drivableareas = self.convert_enu_to_ego([*self.nearby_junctions, *self.nearby_sections])
+        return lanelines, drivableareas
 
     def _update_current_submap(self, cur_x, cur_y):
         DISTANCE = 150
@@ -308,6 +314,24 @@ class PAPGTViewer:
         # 显示窗口
         plt.show()
 
+    def generate_mapgt(self, save_mapgt_path: str):
+        os.makedirs(os.path.dirname(save_mapgt_path), exist_ok=True)
+
+        with open(save_mapgt_path, 'w') as f:
+            for index, data in enumerate(self.gt_label):
+                self.update_current_state(index)
+                lanelines, drivableareas = self.get_current_submap()
+                f.write(json.dumps(make_mapgt(data['timestamp'], lanelines, drivableareas), separators=(',', ':')))
+                f.write("\n")
+
+
+def make_mapgt(timestamp_ns: int, lines: List[np.ndarray], areas: List[np.ndarray]) -> dict:
+    return {
+        "timestamp_ns": timestamp_ns,
+        "lane_lines": [line.tolist() for line in lines],
+        "drivable_areas": [area.tolist() for area in areas],
+    }
+
 
 if __name__ == '__main__':
     if len(sys.argv) == 2:
@@ -324,6 +348,8 @@ if __name__ == '__main__':
     inspva_path = os.path.join(folder, 'pilotGtParser', 'ved', 'bynav_inspva.csv')
     gt_label_path = os.path.join(folder, 'pvbGt', 'gt.jsonl')
     hdmap_path = os.path.join(folder, 'pilotGtParser', 'clip_hdmap.json')
+    mapgt_path = os.path.join(folder, 'mapGt', 'gt.jsonl')
 
     viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
+    # viewer.generate_mapgt(mapgt_path)
     viewer.run()
