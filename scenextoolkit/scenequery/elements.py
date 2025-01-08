@@ -81,10 +81,6 @@ class Camera(BaseElement):
         extrinsic_matrix[:3, 3] = [trsl["x"], trsl["y"], trsl["z"]]
         extrinsic_matrix[:3, :3] = np.matmul(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]), extrinsic_matrix[:3, :3])
 
-        euler = R.from_matrix(extrinsic_matrix[:3, :3]).as_euler("xyz")
-        euler = [-euler[0], euler[1], -euler[2]]
-        extrinsic_matrix[:3, :3] = R.from_euler("xyz", euler).as_matrix()
-
         cam._extrinsic_matrix = extrinsic_matrix
 
         cam._intrinsic_matrix = np.identity(3)

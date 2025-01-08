@@ -49,19 +49,13 @@ class Actor:
 
     def _init_from_uniscene(self, obj: ObjectStateObj, ego_obj: ObjectStateObj):
 
-        # obj._center_pos[1] *= -1
-        # obj._heading *= -1
-        # ego_obj._center_pos[1] *= -1
-        # ego_obj._heading *= -1
-
-        ego_rotation = R.from_euler('z', ego_obj._heading)
+        ego_rotation = R.from_euler('z', -ego_obj._heading)
         ego_matrix = np.identity(4)
         ego_matrix[:3, :3] = ego_rotation.as_matrix()
-        ego_matrix[:3, 3] = np.array(ego_obj._center_pos)
+        ego_matrix[:3, 3] = np.array([ego_obj._center_pos[0], -ego_obj._center_pos[1], ego_obj._center_pos[2]])
 
-        obj_xyz = np.array(obj._center_pos + [1.0])
+        obj_xyz = np.array([obj._center_pos[0], -obj._center_pos[1], obj._center_pos[2], 1])
         obj_xyz = np.linalg.inv(ego_matrix) @ obj_xyz
-        obj_xyz[1] *= -1
 
         self.x, self.y, self.z = obj_xyz[:3]
         self.dx, self.dy, self.dz = obj._shape
