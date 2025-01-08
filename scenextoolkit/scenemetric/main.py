@@ -53,7 +53,7 @@ def pred_TLNN(model: TwinLiteNet, image):
     return overlay
 
 
-def process_single_image(model_TLNN, model_YOLO, image_path, save_path):
+def predict_single_image(model_TLNN, model_YOLO, image_path, save_path):
     image = cv2.imread(image_path)
 
     overlay = pred_TLNN(model_TLNN, cv2.resize(image, TLNN_RESOLUTION))
@@ -65,12 +65,12 @@ def process_single_image(model_TLNN, model_YOLO, image_path, save_path):
     cv2.imwrite(save_path, img)
 
 
-def main(images_folder: str, yolo_path: str = "yolo11x.pt"):
+def main(images_folder: str, result_folder="../../metric/camera2D", yolo_path: str = "yolo11x.pt"):
     # 加载预训练模型
     model_YOLO = YOLO(yolo_path)
     model_TLNN = TwinLiteNet()
 
-    result_folder = os.path.join(images_folder, "metric")
+    result_folder = os.path.join(images_folder, result_folder)
     os.makedirs(result_folder, exist_ok=True)
 
     for camera_name in os.listdir(images_folder):
@@ -95,18 +95,35 @@ def main(images_folder: str, yolo_path: str = "yolo11x.pt"):
             image_path = os.path.join(images_folder, camera_name, img_name)
             save_path = os.path.join(result_folder, camera_name, img_name)
 
-            process_single_image(model_TLNN, model_YOLO, image_path, save_path)
+            predict_single_image(model_TLNN, model_YOLO, image_path, save_path)
 
 
 if __name__ == "__main__":
+    from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
+    YOLO_MODEL = '/home/SENSETIME/lihan1/YOLO/yolo11m.pt'
 
     # images_folder = "/data/e2e/metric/GtParser01_02_3DGS_v2/GtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/metric/GtParser12_27_UE_UE/GtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/metric/pvb_output_new_wm/parsed_data/cameras"
     # images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/metric/rgb"
-    images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras"
+    # images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras"
+    # images_folder = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/cameras"
+    # images_folder = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/cameras"
 
-    YOLO_MODEL = '/home/SENSETIME/lihan1/YOLO/yolo11m.pt'
+    uniscene_root = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser"
 
-    main(images_folder, yolo_path=YOLO_MODEL)
+    images_folder = os.path.join(uniscene_root, "pvbGt/cameras")
+    result_folder = os.path.join(uniscene_root, "metric/camera2D")
+
+    # 预测
+    main(images_folder, result_folder=result_folder, yolo_path=YOLO_MODEL)
+
+    save_folder = os.path.join(uniscene_root, "metric/camera2D-combine")
+    save_video = save_folder + '.mp4'
+
+    # 合并7V图片
+    batch_create_grid_image(result_folder, save_folder)
+
+    # 转换视频
+    create_video_from_images(save_folder, save_video)
