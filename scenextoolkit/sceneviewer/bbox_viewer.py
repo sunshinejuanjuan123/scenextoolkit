@@ -16,10 +16,7 @@ import numpy as np
 
 from enum import Enum, unique
 from typing import List
-from scipy.spatial.transform import Rotation as R
-
-from mapxtoolkit.mapparser.senseauto import element as Sense
-from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
+from scipy.spatial.transform import Rotation
 
 
 @unique
@@ -105,7 +102,7 @@ class Camera:
 
         # 转为世界坐标系下的sensor2lidar
         cor_matrix = np.identity(4)
-        cor_matrix[:3, :3] = R.from_euler('x', 90, degrees=True).as_matrix()
+        cor_matrix[:3, :3] = Rotation.from_euler('x', 90, degrees=True).as_matrix()
         odom_extr = cor_matrix @ extrinsic
         odom_extr[:3, 3] = np.array([extrinsic[1, 3], -extrinsic[0, 3], extrinsic[2, 3]])
         cam_extr = odom_extr
@@ -130,6 +127,28 @@ class Lidar:
         pcd = o3d.io.read_point_cloud(self.pcd_path)
 
         self.points = np.asarray(pcd.points)
+
+
+class MapGt:
+    def __init__(self, data_path: str) -> None:
+        if data_path is None or not os.path.exists(data_path):
+            print("not found: {}".format(data_path))
+            self.datas = []
+            return
+
+        with open(data_path, "r") as f:
+            self.datas = f.readlines()
+
+    def get_current_submap(self, index: int) -> tuple:
+        if index > len(self.datas) - 1:
+            return [], []
+
+        if isinstance(self.datas[index], str):
+            self.datas[index] = json.loads(self.datas[index])
+            self.datas[index]["lane_lines"] = [np.array(data) for data in self.datas[index]["lane_lines"]]
+            self.datas[index]["drivable_areas"] = [np.array(data) for data in self.datas[index]["drivable_areas"]]
+
+        return self.datas[index]["lane_lines"], self.datas[index]["drivable_areas"]
 
 
 def rotation_matrix_from_quaternion(qw: float, qx: float, qy: float, qz: float):
@@ -361,24 +380,15 @@ def main(data_path: str,
          camera_name: str,
          source: AvailableSource,
          index: int = None,
-         interval: int = 100
+         interval: int = 100,
+         mapgt_path: str = None,
          ):
 
     # 加载 JSON 文件
     data_folder = os.path.dirname(data_path)
+    mapgt_loader = MapGt(mapgt_path)
 
     # 可视化 PAP 地图相关
-    try:
-        inspva_path = os.path.join(data_folder, '..', 'pilotGtParser', 'ved', 'bynav_inspva.csv')
-        gt_label_path = os.path.join(data_folder, '..', 'pvbGt', 'gt.jsonl')
-        hdmap_path = os.path.join(data_folder, '..', 'pilotGtParser', 'clip_hdmap.json')
-        viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
-    except:
-        viewer = None
-        if source == AvailableSource.PVBGT:
-            import traceback
-            traceback.print_exc()
-
     if data_path.endswith(".json"):
         with open(data_path) as f:
             datas = json.load(f)['infos']
@@ -402,13 +412,7 @@ def main(data_path: str,
         else:
             data = datastr
 
-        if viewer is not None:
-            viewer.update_current_state(current_idx+idx)
-            lanelines, drivableareas = viewer.get_current_submap()
-        else:
-            lanelines = []
-            drivableareas = []
-
+        lanelines, drivableareas = mapgt_loader.get_current_submap(idx)
         image = process_one_frame(data, camera_name, data_folder, source, lanelines, drivableareas)
 
         cv2.imshow("3D Bounding Boxes", image)  # 显示图像
@@ -432,6 +436,8 @@ if __name__ == '__main__':
     data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
     data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
+
+    mapgt_path = os.path.join(os.path.dirname(data_path), "../mapGt/gt.jsonl")
 
     # # 'center_camera_fov120', 'center_camera_fov30',
     # # 'front_camera_fov195', 'left_camera_fov195',
@@ -457,4 +463,4 @@ if __name__ == '__main__':
 
     # ========== MODE 3: UNISCENE ==========
 
-    main(data_path, camera_name, source, index=None, interval=100)
+    main(data_path, camera_name, source, index=None, interval=100, mapgt_path=mapgt_path)
