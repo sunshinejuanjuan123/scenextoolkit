@@ -14,9 +14,12 @@ import cv2
 import json
 import numpy as np
 
+from enum import Enum, unique
+from typing import Set
 from scipy.spatial.transform import Rotation as R
 
-from enum import Enum, unique
+from mapxtoolkit.mapparser.senseauto import element as Sense
+from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
 
 
 @unique
@@ -210,11 +213,11 @@ def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np
     in_front = points_cam[:, 2] > 0
     points_cam = points_cam[in_front]
 
-    if len(points_cam) == 0:  # 如果所有点都在相机后方
-        return None
+    # if len(points_cam) == 0:  # 如果所有点都在相机后方
+    #     return None
 
-    if not all(in_front):
-        return None
+    # if not all(in_front):
+    #     return None
 
     points_2d_h = (intrinsic @ points_cam.T).T  # 相机坐标到像素坐标
     points_2d = points_2d_h[:, :2] / points_2d_h[:, 2:]  # 齐次归一化
@@ -229,7 +232,7 @@ def is_within_image(points_2d, image_width, image_height):
                   (0 <= points_2d[:, 1]) & (points_2d[:, 1] < image_height))
 
 
-def process_one_frame(data, camera_name, data_folder, source: AvailableSource):
+def process_one_frame(data, camera_name, data_folder, source: AvailableSource, lanelines: list):
 
     # ========== CAMERA ==========
     camera = Camera(data, camera_name, source, data_folder)
@@ -257,6 +260,7 @@ def process_one_frame(data, camera_name, data_folder, source: AvailableSource):
         rotated_corners = (actor.rotation_matrix @ actor.corner_points.T).T + center_ego  # 旋转并平移到中心点
 
         # 将顶点投影到图像平面
+        # print(rotated_corners)
         points_2d = project_to_image(rotated_corners, camera.intrinsic, camera.extrinsic)
         if points_2d is None:
             continue
@@ -276,8 +280,31 @@ def process_one_frame(data, camera_name, data_folder, source: AvailableSource):
         ):
             bounding_lines.append((tuple(points_2d[i]), tuple(points_2d[j])))
 
+    projected_lanelines = []
+
+    for line in lanelines:
+        # 将顶点投影到图像平面
+        line3d = np.hstack([line, np.zeros((line.shape[0], 1))])
+        # print(line3d)
+        points_2d = project_to_image(line3d, camera.intrinsic, camera.extrinsic)
+        if points_2d is None:
+            continue
+
+        # # 过滤掉相机后方或图像范围外的目标
+        # if not is_within_image(points_2d, image_width, image_height):
+        #     continue
+
+        # 在图像上绘制3D边界框
+        points_2d = points_2d.astype(int)
+
+        for i in range(len(points_2d)-1):
+            projected_lanelines.append((tuple(points_2d[i]), tuple(points_2d[i+1])))
+
     for start_, end_ in bounding_lines:
         cv2.line(image, start_, end_, (0, 255, 0), 2)
+
+    for start_, end_ in projected_lanelines:
+        cv2.line(image, start_, end_, (255, 10, 10), 8)
 
     # 缩小图像尺寸到原来的50%
     # image = cv2.resize(image, (image_width // 2, image_height // 2))
@@ -287,8 +314,19 @@ def process_one_frame(data, camera_name, data_folder, source: AvailableSource):
 
 def main(data_path: str, camera_name: str, source: AvailableSource, index: int = None, interval: int = 100):
     # 加载 JSON 文件
-
     data_folder = os.path.dirname(data_path)
+
+    # 可视化 PAP 地图相关
+    try:
+        inspva_path = os.path.join(data_folder, '..', 'pilotGtParser', 'ved', 'bynav_inspva.csv')
+        gt_label_path = os.path.join(data_folder, '..', 'pvbGt', 'gt.jsonl')
+        hdmap_path = os.path.join(data_folder, '..', 'pilotGtParser', 'clip_hdmap.json')
+        viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
+    except:
+        viewer = None
+        if source == AvailableSource.PVBGT:
+            import traceback
+            traceback.print_exc()
 
     if data_path.endswith(".json"):
         with open(data_path) as f:
@@ -298,19 +336,30 @@ def main(data_path: str, camera_name: str, source: AvailableSource, index: int =
             datas = f.readlines()
 
     if index is not None:
+        current_idx = index
         datas = datas[index:index+1]
+    else:
+        current_idx = 0
 
     cv2.namedWindow("3D Bounding Boxes", cv2.WINDOW_NORMAL)  # 创建可调整大小的窗口
 
     start = True
 
-    for datastr in datas:
+    for idx, datastr in enumerate(datas):
         if isinstance(datastr, str):
             data = json.loads(datastr)
         else:
             data = datastr
 
-        image = process_one_frame(data, camera_name, data_folder, source)
+        if viewer is not None:
+            # TODO 计算地图区域
+            viewer.update_current_state(current_idx+idx)
+            lanelines = viewer.move_lanelines(viewer.current_lines)
+        else:
+            lanelines = []
+
+        image = process_one_frame(data, camera_name, data_folder, source, lanelines)
+
         cv2.imshow("3D Bounding Boxes", image)  # 显示图像
 
         if start:
@@ -327,11 +376,11 @@ def main(data_path: str, camera_name: str, source: AvailableSource, index: int =
 if __name__ == '__main__':
     # # ========== MODE 1: PVBGT ==========
     # # 即 PVB 交付原始数据
-    # source = AvailableSource.PVBGT
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
+    source = AvailableSource.PVBGT
+    data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
     # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
+    # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
     # # 'center_camera_fov120', 'center_camera_fov30',
     # # 'front_camera_fov195', 'left_camera_fov195',
@@ -339,7 +388,7 @@ if __name__ == '__main__':
     # # 'rear_camera', 'rear_camera_fov195',
     # # 'right_camera_fov195', 'right_front_camera',
     # # 'right_rear_camera'
-    # camera_name = "center_camera_fov30"
+    camera_name = "center_camera_fov30"
 
     # # ========== MODE 2: NUSCENES ==========
     # # 当前指的是通过 uniad_nuscenes_converter 转出的数据

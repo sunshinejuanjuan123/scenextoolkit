@@ -12,13 +12,17 @@ import jsonlines
 
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 
+from typing import List
+
+from matplotlib import pyplot as plt
 from matplotlib.collections import LineCollection
 from matplotlib.widgets import Slider
 from matplotlib.axes import Axes
 
-from mapxtoolkit.mapparser import HDMap
+from mapxtoolkit.mapparser.senseauto import element as Sense
+from mapxtoolkit.mapquery import HDMapQuery
+from mapxtoolkit.maprouting import HDMapRouting
 
 
 class PAPGTViewer:
@@ -33,16 +37,28 @@ class PAPGTViewer:
         self.ax: Axes = None
         self.fig, self.ax = plt.subplots(figsize=(16, 8))
 
-        self.hdmap = HDMap(hdmap_path)
+        self.hdmap = HDMapQuery(hdmap_path)
         self.hdmap.init_transformer()
+
+        self.routing = HDMapRouting(self.query,
+                                    build_lane_graph=False,
+                                    build_section_graph=True,
+                                    topo_graph_use_turn_around_link=False,
+                                    )
 
         self.gt_label = self._load_jsonlines(gt_label_path)
         self.total_frames = len(self.gt_label)
 
-    def _update_current_state(self, frame_idx: int) -> tuple:
+    @property
+    def query(self) -> HDMapQuery:
+        return self.hdmap
+
+    def update_current_state(self, frame_idx: int) -> tuple:
         result = self._find_nearest_time_data_ns(self.gt_label[frame_idx]['timestamp'])
         cur_lon_gcj, cur_lat_gcj = self.hdmap.tranform.offset.wgs2gcj(result['log'], result['lat'])
         cur_x, cur_y, _ = self.hdmap.tranform.LLH2ENU((cur_lon_gcj, cur_lat_gcj))
+
+        self._update_current_submap(cur_x, cur_y)
 
         self.cur_x = -cur_x
         self.cur_y = -cur_y
@@ -50,21 +66,56 @@ class PAPGTViewer:
 
         cos_rg = np.cos(self.cur_yaw)
         sin_rg = np.sin(self.cur_yaw)
+
         self.rotation_matrix = np.array([[cos_rg, -sin_rg], [sin_rg, cos_rg]])
 
-    def _visualize_lane_lines(self, lines, frame_idx):
-        """在 XY 平面绘制所有车道线，并增加平移和旋转操作，使用 LineCollection 提高绘图效率"""
+    def _update_current_submap(self, cur_x, cur_y):
+        self.current_section = self.query.get_current_section((cur_x, cur_y))
+        self.current_junction = self.query.get_current_junction((cur_x, cur_y))
+        self.current_lines = set()
 
+        self.nearby_sections: List[Sense.Section] = []
+        nearby_section_ids = self.query.get_range_section_ids((cur_x, cur_y), distance=100)
+
+        for nearby_section_id in nearby_section_ids:
+
+            if self.current_section is not None:
+
+                # 当前在路段上时尝试导航到临近车道
+                route_ids, _ = self.routing.get_routing(self.current_section._id, nearby_section_id, level='section')
+                if route_ids is None:
+                    # 排除掉不通的路段
+                    continue
+
+                if len(set(route_ids) - set(nearby_section_ids)) > 0:
+                    # 排除掉途径非临近路段的车道
+                    continue
+
+            nearby_section = self.hdmap.get_section(nearby_section_id)
+
+            if nearby_section is None:
+                continue
+
+            self.nearby_sections.append(nearby_section)
+
+        for current_section in self.nearby_sections:
+            if current_section is not None:
+                for lane in current_section.lanes:
+                    for line in [lane.left_line, lane.right_line, current_section.left_boundary_line, current_section.right_boundary_line]:  # 为简化代码，会重复判断
+                        if (line is not None) and (not line.is_virtual):
+                            self.current_lines.add(line)
+
+    def move_lanelines(self, lines: List[Sense.Line]):
         # 用于存储所有的线条
         all_lines = []
 
         # 遍历所有车道线
         for line in lines:
             # 获取车道线的几何信息
-            geometry = line["geometry"]
+            geometry = line.geometry
 
             # 车道线的所有点
-            points = np.array([[point["x"], point["y"]] for point in geometry])
+            points = np.array([[point.x, point.y] for point in geometry])
 
             # 将点进行平移 (xg, yg)
             points_translated = points + np.array([self.cur_x, self.cur_y])
@@ -79,6 +130,13 @@ class PAPGTViewer:
 
             # 将旋转后的点添加到 LineCollection 中
             all_lines.append(rotated_points)
+
+        return all_lines
+
+    def _visualize_lane_lines(self, lines, frame_idx):
+        """在 XY 平面绘制所有车道线，并增加平移和旋转操作，使用 LineCollection 提高绘图效率"""
+
+        all_lines = self.move_lanelines(lines)
 
         # 创建 LineCollection 对象
         lc = LineCollection(all_lines, colors=self.LANE_LINE_COLOR, linestyles='--', linewidths=1)
@@ -211,13 +269,13 @@ class PAPGTViewer:
     def run(self):
         """动态回放数据，支持滑块控制"""
 
-        lines = [l.to_dict() for l in self.hdmap.lines.values() if not l.is_virtual]
+        lines = [l for l in self.hdmap.lines.values() if not l.is_virtual]
 
         plt.subplots_adjust(bottom=0.2)  # 为滑块预留空间
 
         # 初始化第一帧
         self._ax_config()
-        self._update_current_state(0)
+        self.update_current_state(0)
         self._visualize_xy_frame(0)
         self._visualize_lane_lines(lines, 0)
 
@@ -229,7 +287,7 @@ class PAPGTViewer:
             """更新绘图到指定帧"""
             self._ax_config()
             frame_index = int(slider.val)
-            self._update_current_state(frame_index)
+            self.update_current_state(frame_index)
             self._visualize_xy_frame(frame_index)
             self._visualize_lane_lines(lines, frame_index)
             self.fig.canvas.draw_idle()
@@ -246,7 +304,7 @@ if __name__ == '__main__':
     else:
         folder = '/data/e2e/daytime_highway_sample00000'
         folder = '/data/e2e/daytime_urban_sample00000'
-        folder = '/data/e2e/daytime_junction_sample00000'
+        folder = '/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser'
 
     # inspva_path = os.path.join(folder, 'bynav_inspva.csv')
     # gt_label_path = os.path.join(folder, 'gt.jsonl')
