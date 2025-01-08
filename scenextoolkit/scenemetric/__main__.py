@@ -35,16 +35,21 @@ def run_yolo(args):
     """
     Run yolo metric.
     """
-    from scenextoolkit.scenemetric.main import main
+    from scenextoolkit.scenemetric.predict import predict_batch_images
     from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
-    output_folder = os.path.join(args.input, 'metric', 'yolo_output')
-    main(os.path.join(args.input, 'pvbGt', 'cameras'), output_folder,
-         os.path.join(os.path.dirname(os.path.dirname(scenextoolkit.__file__)), "test/model/yolo11m.pt"))
+
+    output_folder = os.path.join(args.input, 'metric', 'camera2D')
+
+    predict_batch_images(
+        os.path.join(args.input, 'pvbGt', 'cameras'),
+        output_folder,
+        os.path.join(os.path.dirname(os.path.dirname(scenextoolkit.__file__)), "test/model/yolo11m.pt"),
+    )
     batch_create_grid_image(output_folder, output_folder + '-combine')
     create_video_from_images(output_folder + '-combine', output_folder + '-combine.mp4')
 
 
-def main():
+def predict_batch_images():
 
     import argparse
 
@@ -79,4 +84,4 @@ def main():
 if __name__ == '__main__':
     import sys
     sys.argv.extend(['-i', '/data/pvbconverter_ue/GtParse12_20', '-r'])
-    main()
+    predict_batch_images()

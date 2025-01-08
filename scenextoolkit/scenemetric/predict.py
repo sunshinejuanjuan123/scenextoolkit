@@ -65,7 +65,7 @@ def predict_single_image(model_TLNN, model_YOLO, image_path, save_path):
     cv2.imwrite(save_path, img)
 
 
-def main(images_folder: str, result_folder="../../metric/camera2D", yolo_path: str = "yolo11x.pt"):
+def predict_batch_images(images_folder: str, result_folder="../../metric/camera2D", yolo_path: str = "yolo11x.pt"):
     # 加载预训练模型
     model_YOLO = YOLO(yolo_path)
     model_TLNN = TwinLiteNet()
@@ -117,7 +117,7 @@ if __name__ == "__main__":
     result_folder = os.path.join(uniscene_root, "metric/camera2D")
 
     # 预测
-    main(images_folder, result_folder=result_folder, yolo_path=YOLO_MODEL)
+    predict_batch_images(images_folder, result_folder=result_folder, yolo_path=YOLO_MODEL)
 
     save_folder = os.path.join(uniscene_root, "metric/camera2D-combine")
     save_video = save_folder + '.mp4'
