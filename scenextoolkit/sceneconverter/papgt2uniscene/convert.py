@@ -326,9 +326,8 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
 
     mining(root_path)
 
-    dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
-
-    dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
+    # dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
+    # dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
 
     return True
 

@@ -1,0 +1,82 @@
+#!/usr/bin/python3
+# -*- coding:utf-8 -*-
+'''
+@Author: zhangjiahao1@senseauto.com
+@Date: 2025/01/08 16:14:10
+@Desc:
+
+'''
+
+import os
+from scenextoolkit.utils.aoss import WarpedClient
+import scenextoolkit
+
+
+def run_detr3d_parse(args, is_ue=False):
+    """
+    Parse uniscene to detr3d to get metric.
+    """
+    if not is_ue:
+        from scenextoolkit.sceneconverter.uniscene2detr3d.uniscene import prepare_single_case_training_data
+    else:
+        from scenextoolkit.sceneconverter.uniscene2detr3d.ue_uniscene import prepare_single_case_training_data
+    prepare_single_case_training_data(args.input, args.s3_path)
+
+
+def run_tb_parse(args):
+    """
+    Parse tensorboard log to get metric.
+    """
+    from scenextoolkit.scenemetric.tb_parser import tabulate_events as tb_parser
+    tb_parser(args.parse_tensorboard, os.path.join(args.input, 'metric', 'tensorboard.csv'))
+
+
+def run_yolo(args):
+    """
+    Run yolo metric.
+    """
+    from scenextoolkit.scenemetric.main import main
+    from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
+    output_folder = os.path.join(args.input, 'metric', 'yolo_output')
+    main(os.path.join(args.input, 'pvbGt', 'cameras'), output_folder,
+         os.path.join(os.path.dirname(os.path.dirname(scenextoolkit.__file__)), "test/model/yolo11m.pt"))
+    batch_create_grid_image(output_folder, output_folder + '-combine')
+    create_video_from_images(output_folder + '-combine', output_folder + '-combine.mp4')
+
+
+def main():
+
+    import argparse
+
+    parser = argparse.ArgumentParser(description='Metric for Uniscenes')
+    parser.add_argument('--input', '-i', type=str, default='./', help='Path to case folder')
+    parser.add_argument('--aoss-config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
+    parser.add_argument('--multi-thread', '-m', action='store_true', help='Whether to use multi thread')
+    parser.add_argument('--s3-path', '-s', type=str, default='', help='Upload converted uniscene to aoss')
+    parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscene to aoss')
+    parser.add_argument('--parse-detr3d', '-d', action='store_true', help='Parse uniscene to detr3d to get metric')
+    parser.add_argument('--parse-tensorboard', '-t', type=str, default='', help='Parse tensorboard to get metric')
+    parser.add_argument('--run-yolo-metric', '-r', action='store_true', help='Run yolo metric')
+
+    args = parser.parse_args()
+
+    # init metric folder
+    os.makedirs(os.path.join(args.input, 'metric'), exist_ok=True)
+
+    if args.parse_detr3d:
+        run_detr3d_parse(args)
+
+    if not args.parse_tensorboard == '':
+        run_tb_parse(args)
+
+    if args.run_yolo_metric:
+        run_yolo(args)
+
+    if args.upload:
+        WarpedClient(args.aoss_config).copy_tree_2_s3(args.input, args.s3_path, args.multi_thread)
+
+
+if __name__ == '__main__':
+    import sys
+    sys.argv.extend(['-i', '/data/pvbconverter_ue/GtParse12_20', '-r'])
+    main()

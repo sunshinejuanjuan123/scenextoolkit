@@ -3,6 +3,13 @@
 场景质量评测工具，当前基于 `YOLO` & `TwinLiteNet` 进行开发。
 
 ## 环境配置
+
+公司环境下配置torch：
+```bash
+python -m pip install torch==1.12.0+cu113 #在 sensetime repo下
+python -m pip install torchvision==0.13.0+cu113 torchaudio==0.12.0 --extra-index-url https://download.pytorch.org/whl/cu113
+```
+
 `TwinLiteNet` 的 环境配置请见仓库根目录 `requirements-TLNN.txt`。
 
 ## 使用

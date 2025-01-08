@@ -65,12 +65,11 @@ def process_single_image(model_TLNN, model_YOLO, image_path, save_path):
     cv2.imwrite(save_path, img)
 
 
-def main(images_folder: str, yolo_path: str = "yolo11x.pt"):
+def main(images_folder: str, result_folder: str, yolo_path: str = "yolo11x.pt"):
     # 加载预训练模型
     model_YOLO = YOLO(yolo_path)
     model_TLNN = TwinLiteNet()
 
-    result_folder = os.path.join(images_folder, "metric")
     os.makedirs(result_folder, exist_ok=True)
 
     for camera_name in os.listdir(images_folder):
@@ -105,8 +104,9 @@ if __name__ == "__main__":
     # images_folder = "/data/e2e/metric/pvb_output_new_wm/parsed_data/cameras"
     # images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/metric/rgb"
-    images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras"
+    images_folder = "/data/pvbconverter_ue/GtParse12_20/pvbGt/cameras"
 
-    YOLO_MODEL = '/home/SENSETIME/lihan1/YOLO/yolo11m.pt'
+    YOLO_MODEL = '/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/test/model/yolo11m.pt'
 
-    main(images_folder, yolo_path=YOLO_MODEL)
+    result_folder = os.path.join(images_folder, "metric")
+    main(images_folder, result_folder, yolo_path=YOLO_MODEL)
