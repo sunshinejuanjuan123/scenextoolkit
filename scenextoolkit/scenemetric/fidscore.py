@@ -7,6 +7,7 @@
 """
 
 import os
+import numpy as np
 
 from scenextoolkit.scenemetric.model.fidscore.fid_score import (
     calculate_fid_given_paths,
@@ -57,25 +58,60 @@ def compute_fid_score(path1: str,
     return fid_value
 
 
-def batch_compute_fid_stats(images_folder: str, result_folder="../../metric/fid"):
+def batch_compute_fid_stats(images_folder: str, result_folder: str = "../../metric/fid"):
 
     result_folder = os.path.join(images_folder, result_folder)
     os.makedirs(result_folder, exist_ok=True)
 
     for camera_name in os.listdir(images_folder):
-        print(camera_name)
+
         camera_path = os.path.join(images_folder, camera_name)
 
         if "camera" not in camera_name:
-            print(camera_name)
+            continue
+
+        if "fov195" in camera_name:
             continue
 
         if not os.path.isdir(camera_path):
-            print(camera_path)
             continue
 
+        print(camera_name)
         save_path = os.path.join(result_folder, camera_name+".npz")
         compute_fid_stats(camera_path, save_path)
+
+
+def batch_compute_fid_score(rebuild_fid_folder: str, gt_fid_folder: str, save_csv_path: str):
+
+    fids = {}
+
+    camera_files = sorted(os.listdir(rebuild_fid_folder))
+    for camera_file in camera_files:
+        camera_name, ext = os.path.splitext(camera_file)
+
+        if ext != ".npz":
+            continue
+
+        if "fov195" in camera_name:
+            continue
+
+        rebuild_path = os.path.join(rebuild_fid_folder, camera_file)
+        gt_path = os.path.join(gt_fid_folder, camera_file)
+
+        fid = compute_fid_score(rebuild_path, gt_path)
+        print(f"{camera_name:20s}: {fid:.3f}")
+
+        fids.update({camera_name: fid})
+
+    if len(fids) == 0:
+        return
+
+    scores = np.array(fids.values())
+    fids.update({"mean": np.mean(scores), "std": np.std(scores)})
+
+    with open(save_csv_path, 'w') as f:
+        for k, v in fids.items():
+            f.write(f"{k},{v}\n")
 
 
 def test_single_compute():
@@ -91,8 +127,19 @@ def test_single_compute():
 
 
 if __name__ == "__main__":
+    # ====================
     # test_single_compute()
 
-    images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras"
+    # ====================
+    # images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras"
+    # batch_compute_fid_stats(images_folder)
 
-    batch_compute_fid_stats(images_folder)
+    # ====================
+    rebuild_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser_3dgs"
+    gt_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser"
+
+    rebuild_folder = os.path.join(rebuild_folder, 'metric/fid')
+    gt_folder = os.path.join(gt_folder, 'metric/fid')
+    save_csv_path = os.path.join(rebuild_folder, 'metric/fid.csv')
+
+    batch_compute_fid_score(rebuild_folder, gt_folder, save_csv_path)
