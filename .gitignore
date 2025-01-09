@@ -16,3 +16,5 @@ dist
 !doc/*.jpg
 *.mp4
 !doc/*.mp4
+
+test/model/**
