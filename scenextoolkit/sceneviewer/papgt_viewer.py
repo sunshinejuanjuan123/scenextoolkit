@@ -56,8 +56,8 @@ class PAPGTViewer:
 
     def update_current_state(self, frame_idx: int) -> tuple:
         result = self._find_nearest_time_data_ns(self.gt_label[frame_idx]['timestamp'])
-        cur_lon_gcj, cur_lat_gcj = self.hdmap.tranform.offset.wgs2gcj(result['log'], result['lat'])
-        cur_x, cur_y, _ = self.hdmap.tranform.LLH2ENU((cur_lon_gcj, cur_lat_gcj))
+        # cur_lon_gcj, cur_lat_gcj = self.hdmap.tranform.offset.wgs2gcj(result['log'], result['lat'])
+        cur_x, cur_y, _ = self.hdmap.tranform.LLH2ENU((result['log'], result['lat']))
 
         self._update_current_submap(cur_x, cur_y)
 
@@ -340,6 +340,7 @@ if __name__ == '__main__':
         folder = '/data/e2e/daytime_highway_sample00000'
         folder = '/data/e2e/daytime_urban_sample00000'
         folder = '/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser'
+        folder = '/data/pvbconverter_wenbo2/2024_11_04_16_12_00_pilotGtParser'
 
     # inspva_path = os.path.join(folder, 'bynav_inspva.csv')
     # gt_label_path = os.path.join(folder, 'gt.jsonl')
@@ -351,5 +352,5 @@ if __name__ == '__main__':
     mapgt_path = os.path.join(folder, 'mapGt', 'gt.jsonl')
 
     viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
-    # viewer.generate_mapgt(mapgt_path)
+    viewer.generate_mapgt(mapgt_path)
     viewer.run()

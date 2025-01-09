@@ -56,7 +56,7 @@ class Camera(BaseElement):
         cam._camera_name = cam_name
         cam._camera_model = 'PINHOLE' if not 'fov195' in cam_name else 'FISHEYE'
         cam._intrinsic_matrix = np.array(cam_info['camera_intrinsic'])
-        cam._extrinsic_matrix = np.array(cam_info['extrinsic'])
+        cam._extrinsic_matrix = np.linalg.inv(np.array(cam_info['extrinsic']))
         cam._extrinsic_matrix[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam._extrinsic_matrix[:3, :3]
         cam._dist_coeffs = np.array(cam_info['camera_dist']).flatten().tolist()
 
@@ -217,6 +217,9 @@ class SensorData(BaseElement):
             sensor_datas.append(sensor_data)
         return sensor_datas
 
+    def get_image_by_id_and_timestamp(self, cam_id, timestamp):
+        return self._images_by_timestamp[timestamp][cam_id]
+
 
 class Lidar(BaseElement):
     def __init__(self):
@@ -236,6 +239,43 @@ class Lidar(BaseElement):
 
 
 class ObjectState(BaseElement):
+
+    class ViewerActor:
+        def __init__(self, obj) -> None:
+
+            self._init_from_uniscene(obj)
+
+            self.rotation_matrix: np.ndarray = R.from_euler('z', self.yaw).as_matrix()
+
+            # 计算 3D 边界框的8个顶点
+            self.corner_points: np.ndarray = self.get_bbox_corners(self.dx, self.dy, self.dz)
+
+        def _init_from_uniscene(self, obj: 'ObjectState'):
+            self.x, self.y, self.z = obj._position_from_ego['x'], obj._position_from_ego['y'], obj._position_from_ego['z']
+            self.dx, self.dy, self.dz = obj._shape
+            self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
+
+        @staticmethod
+        def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
+            """ 计算8个定点，对应关系
+            ```py
+            zip(
+                [0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7],
+                [1, 2, 3, 0, 4, 5, 6, 7, 5, 6, 7, 4]
+            )
+            ```
+            """
+            corners = np.array([
+                [-dx / 2, -dy / 2, -dz / 2],
+                [dx / 2, -dy / 2, -dz / 2],
+                [dx / 2,  dy / 2, -dz / 2],
+                [-dx / 2,  dy / 2, -dz / 2],
+                [-dx / 2, -dy / 2,  dz / 2],
+                [dx / 2, -dy / 2,  dz / 2],
+                [dx / 2,  dy / 2,  dz / 2],
+                [-dx / 2,  dy / 2,  dz / 2],
+            ])
+            return corners
 
     def __init__(self):
         self._timestamp = -1
@@ -310,6 +350,9 @@ class ObjectState(BaseElement):
                 0, 0, self._heading_from_ego]
         return bbox
 
+    def get_viewer_actor(self) -> ViewerActor:
+        return self.ViewerActor(self)
+
 
 class Track(BaseElement):
 
@@ -383,7 +426,7 @@ class Scenario(BaseElement):
         scenario['sdc_track_index'] = self._sdc_track_index
         return scenario
 
-    def get_tracks_by_time(self, timestamp):
+    def get_tracks_by_time(self, timestamp) -> dict[ObjectState]:
         return {track._object_id: track._object_states_by_frame[timestamp] for track in self._tracks.values()
                 if timestamp in track._object_states_by_frame}
 
