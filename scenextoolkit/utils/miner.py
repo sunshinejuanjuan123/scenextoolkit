@@ -7,12 +7,11 @@
 
 '''
 
-import sys
 import os
-import shutil
 import argparse
 
 from logxmining.miner import E2EUnisceneLogMiner
+from logxmining.config.common import config
 
 
 def _get_logx_args_from_list(args_list: list):
@@ -56,16 +55,28 @@ def generate_e2e_uniscene(root_path: str):
     args = _get_logx_args_from_list(arg_list)
 
     args.case_dir = os.path.join(root_path, "plannerGt")
-    args.output_dir = os.path.join(root_path, "mining_output")
+    args.output_dir = os.path.join(root_path, "log")
     args.mode = "E2E"
     args.debug_mode = 1
     args.store_plannerGt = True
-    miner = E2EUnisceneLogMiner(args, uniscene_path=os.path.join(root_path, "plannerGt", "unisceneproto.json"),
-                                hdmap_path=os.path.join(root_path, "pilotGtParser", "clip_hdmap.json"),
-                                save_plannergt_folder=os.path.join(root_path, "plannerGt"),
-                                save_simopenx_folder=os.path.join(root_path, "simOpenx"), zip_output_simopenx_file=False)
+
+    config.SAVE_PLANNERGT_FOLDER = os.path.join(root_path, "plannerGt")
+    config.SAVE_SIMOPENX_FOLDER = os.path.join(root_path, "simOpenx")
+    config.ZIP_OUTPUT_SIMOPENX_FILE = False
+
+    miner = E2EUnisceneLogMiner(
+        args,
+        uniscene_path=os.path.join(root_path, "plannerGt", "unisceneproto.json"),
+        hdmap_path=os.path.join(root_path, "pilotGtParser", "clip_hdmap.json")
+    )
     miner.run()
 
     # zip_file = os.popen(f"find {args.output_dir} -name *simopenx.zip").read().strip()
     # dst_path = os.path.join(args.output_dir, "simopenx")
     # os.system(f"unzip -o {zip_file} -d {dst_path}")
+
+
+if __name__ == "__main__":
+    root_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser"
+
+    generate_e2e_uniscene(root_path)
