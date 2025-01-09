@@ -1,6 +1,7 @@
 import json
 import numpy as np
 from scipy.spatial.transform import Rotation as R
+import typing
 
 
 class BaseElement:
@@ -193,7 +194,7 @@ class SensorData(BaseElement):
         self._timestamps = []
 
     @staticmethod
-    def from_proto_info(proto_info: dict) -> 'SensorData':
+    def from_proto_info(proto_info: typing.Dict) -> 'SensorData':
         sensor_data = SensorData()
         for sensor_frame in proto_info['sensor_frames']:
             sensor_data._images_by_timestamp[sensor_frame['timestamp']] = {}
@@ -292,7 +293,7 @@ class ObjectState(BaseElement):
         self.quaternion = [0, 0, 0, 1]
 
     @staticmethod
-    def from_proto_info(proto_info: dict) -> 'ObjectState':
+    def from_proto_info(proto_info: typing.Dict) -> 'ObjectState':
         object_state = ObjectState()
         object_state._timestamp = proto_info['timestamp']
         object_state._center_pos = [proto_info['center_x'], proto_info['center_y'], proto_info['center_z']]
@@ -309,7 +310,7 @@ class ObjectState(BaseElement):
                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
         return object_state
 
-    def get_proto_info(self) -> dict:
+    def get_proto_info(self) -> typing.Dict:
         object_state = {}
         object_state['timestamp'] = self._timestamp
         object_state['center_x'] = self._center_pos[0]
@@ -413,7 +414,7 @@ class Scenario(BaseElement):
         pass
 
     @staticmethod
-    def from_proto_info(proto_info: dict) -> 'Scenario':
+    def from_proto_info(proto_info: typing.Dict) -> 'Scenario':
         scenario = Scenario()
         scenario._sdc_track_index = proto_info['sdc_track_index']
         for track in proto_info['tracks']:
@@ -426,7 +427,7 @@ class Scenario(BaseElement):
         scenario['sdc_track_index'] = self._sdc_track_index
         return scenario
 
-    def get_tracks_by_time(self, timestamp) -> dict[ObjectState]:
+    def get_tracks_by_time(self, timestamp) -> typing.Dict[float, ObjectState]:
         return {track._object_id: track._object_states_by_frame[timestamp] for track in self._tracks.values()
                 if timestamp in track._object_states_by_frame}
 
