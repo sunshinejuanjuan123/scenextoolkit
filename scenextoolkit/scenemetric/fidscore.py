@@ -109,11 +109,14 @@ def batch_compute_fid_score(rebuild_fid_folder: str, gt_fid_folder: str, save_cs
         return
 
     scores = np.array(list(fids.values()))
-    fids.update({"mean": np.mean(scores), "std": np.std(scores)})
+    mean = np.mean(scores)
+    std = np.std(scores)
 
     with open(save_csv_path, 'w') as f:
+        f.write("camera,fid,fid_std\n")
+        f.write(f"all_mean,{mean},{std}\n")
         for k, v in fids.items():
-            f.write(f"{k},{v}\n")
+            f.write(f"{k},{v},\n")
 
 
 def test_single_compute():
