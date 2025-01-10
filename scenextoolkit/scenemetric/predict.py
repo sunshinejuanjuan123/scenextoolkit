@@ -170,7 +170,7 @@ class Evaluator2D:
         data["timestamp"] = timestamps
         data["camera"] = cams
 
-        data: pd.DataFrame = data[["timestamp", "camera", "iou_drivable", "iou_laneline", "iou_bbox"]]
+        data = data[["timestamp", "camera", "iou_drivable", "iou_laneline", "iou_bbox"]]
 
         cams = np.unique(data["camera"])
         cam_mean_dfs = []
@@ -196,7 +196,9 @@ class Evaluator2D:
                                axis=0, ignore_index=True)
 
         data.to_csv(os.path.join(self.data_folder, "metric/2d_metric.csv"))
-        data_stats.to_csv(os.path.join(self.data_folder, "metric/2d_metric_stats.csv"))
+        data_stats = data_stats[["timestamp", "camera", "iou_drivable", "iou_drivable_std",
+                                 "iou_laneline", "iou_laneline_std", "iou_bbox", "iou_bbox_std"]]
+        data_stats.to_csv(os.path.join(self.data_folder, "metric/2d_metric_stats.csv"), index_label="idx")
 
     def process_one_frame(self, timestamp, index, cam_obj: CameraObj, metric):
 
