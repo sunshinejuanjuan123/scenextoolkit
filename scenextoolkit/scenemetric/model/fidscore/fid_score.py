@@ -51,7 +51,7 @@ except ImportError:
         return x
 
 
-from pytorch_fid.inception import InceptionV3
+from scenextoolkit.scenemetric.model.fidscore.inception import InceptionV3
 
 parser = ArgumentParser(formatter_class=ArgumentDefaultsHelpFormatter)
 parser.add_argument("--batch-size", type=int, default=50, help="Batch size to use")
@@ -169,7 +169,7 @@ def get_activations(
 
         pred = pred.squeeze(3).squeeze(2).cpu().numpy()
 
-        pred_arr[start_idx : start_idx + pred.shape[0]] = pred
+        pred_arr[start_idx: start_idx + pred.shape[0]] = pred
 
         start_idx = start_idx + pred.shape[0]
 
