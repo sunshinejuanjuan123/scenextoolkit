@@ -9,6 +9,7 @@
 
 import os
 from scenextoolkit.utils.aoss import WarpedClient
+from scenextoolkit.config.common import CommonSettings
 import scenextoolkit
 
 
@@ -20,6 +21,7 @@ def run_detr3d_parse(args, is_ue=False):
         from scenextoolkit.sceneconverter.uniscene2detr3d.uniscene import prepare_single_case_training_data
     else:
         from scenextoolkit.sceneconverter.uniscene2detr3d.ue_uniscene import prepare_single_case_training_data
+    print(args.input, args.s3_path)
     prepare_single_case_training_data(args.input, args.s3_path)
 
 
@@ -55,7 +57,7 @@ def predict_batch_images():
 
     parser = argparse.ArgumentParser(description='Metric for Uniscenes')
     parser.add_argument('--input', '-i', type=str, default='./', help='Path to case folder')
-    parser.add_argument('--aoss-config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
+    parser.add_argument('--aoss-config', '-a', type=str, default=CommonSettings.aoss_conf, help='Path to aoss config file (in .conf)')
     parser.add_argument('--multi-thread', '-m', action='store_true', help='Whether to use multi thread')
     parser.add_argument('--s3-path', '-s', type=str, default='', help='Upload converted uniscene to aoss')
     parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscene to aoss')
@@ -83,5 +85,5 @@ def predict_batch_images():
 
 if __name__ == '__main__':
     import sys
-    sys.argv.extend(['-i', '/data/pvbconverter_ue/GtParse12_20', '-r'])
+    # sys.argv.extend(['-i', '/data/pvbconverter_ue/GtParse12_20', '-r'])
     predict_batch_images()
