@@ -106,7 +106,7 @@ def batch_compute_fid_score(rebuild_fid_folder: str, gt_fid_folder: str, save_cs
     if len(fids) == 0:
         return
 
-    scores = np.array(fids.values())
+    scores = np.array(list(fids.values()))
     fids.update({"mean": np.mean(scores), "std": np.std(scores)})
 
     with open(save_csv_path, 'w') as f:
@@ -140,6 +140,6 @@ if __name__ == "__main__":
 
     rebuild_folder = os.path.join(rebuild_folder, 'metric/fid')
     gt_folder = os.path.join(gt_folder, 'metric/fid')
-    save_csv_path = os.path.join(rebuild_folder, 'metric/fid.csv')
+    save_csv_path = os.path.join(rebuild_folder, '../fid.csv')
 
     batch_compute_fid_score(rebuild_folder, gt_folder, save_csv_path)
