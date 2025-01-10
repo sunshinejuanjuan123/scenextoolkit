@@ -15,6 +15,7 @@ from ultralytics import YOLO
 import pandas as pd
 
 from scenextoolkit.scenemetric.model import TwinLiteNet
+from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
 from scenextoolkit.sceneviewer.bbox_viewer import MapGt
 from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
@@ -23,7 +24,7 @@ from scenextoolkit.scenequery.elements import Cameras as CamerasObj
 from scenextoolkit.scenequery.elements import SensorData as ImagesObj
 
 OVERLAY_ALPHA = 0.4
-TLNN_RESOLUTION = (int(640*2), int(360*2))
+TLNN_RESOLUTION = (int(640 * 2), int(360 * 2))
 
 
 def pred_YOLO(model: YOLO, image):
@@ -112,6 +113,7 @@ KEY_YOLO_CLASSES = ["car", "truck", "bus", "person", "bicycle"]
 class Evaluator2D:
 
     def __init__(self, data_folder, result_folder: str, yolo_path: str) -> None:
+
         self.model_YOLO = YOLO(yolo_path)
         self.yolo_classes = self.model_YOLO.names
         self.model_TLNN = TwinLiteNet()
@@ -123,8 +125,19 @@ class Evaluator2D:
         self.scenario = ScenarioObj.from_proto_info(self.datas)
         self.cameras = CamerasObj.from_proto_info(self.datas)
         self.images = ImagesObj.from_proto_info(self.datas)
+        if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
+            self.init_mapGt()
         self.mapgt = MapGt(os.path.join(self.data_folder, "mapGt/gt.jsonl"))
         self.metric = {}
+
+    def init_mapGt(self):
+        inspva_path = os.path.join(self.data_folder, 'pilotGtParser', 'ved', 'bynav_inspva.csv')
+        gt_label_path = os.path.join(self.data_folder, 'pvbGt', 'gt.jsonl')
+        hdmap_path = os.path.join(self.data_folder, 'pilotGtParser', 'clip_hdmap.json')
+        mapgt_path = os.path.join(self.data_folder, 'mapGt', 'gt.jsonl')
+
+        viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
+        viewer.generate_mapgt(mapgt_path)
 
     def run(self):
         timestamps = sorted(self.datas["timestamps_seconds"])
@@ -135,14 +148,55 @@ class Evaluator2D:
                     continue
                 self.metric[timestamp][cam_obj._camera_name] = {}
                 self.process_one_frame(timestamp, index, cam_obj, self.metric[timestamp][cam_obj._camera_name])
-        print(self.metric)
+        self.dump_metric()
+
+    def dump_metric(self):
         json.dump(self.metric, open(os.path.join(self.data_folder, "metric/2d_metric.json"), 'w'))
 
         csv_metric = {}
         for timestamp, cams in self.metric.items():
             for cam, metric in cams.items():
                 csv_metric.update({f"{timestamp}_{cam}": metric})
-        pd.DataFrame.from_dict(csv_metric).transpose().to_csv(os.path.join(self.data_folder, "metric/2d_metric.csv"))
+        data = pd.DataFrame.from_dict(csv_metric).transpose()
+
+        data = pd.DataFrame({"name": data.index,
+                             **{col: data[col] for col in data.columns}})
+
+        timestamps = []
+        cams = []
+        for col in data["name"]:
+            timestamps.append(col.split("_")[0])
+            cams.append("_".join(col.split("_")[1:]))
+        data["timestamp"] = timestamps
+        data["camera"] = cams
+
+        data: pd.DataFrame = data[["timestamp", "camera", "iou_drivable", "iou_laneline", "iou_bbox"]]
+
+        cams = np.unique(data["camera"])
+        cam_mean_dfs = []
+        for cam in cams:
+            cam_df = pd.DataFrame({"timestamp": [-1], "camera": [cam + "_mean"],
+                                   "iou_drivable": [np.mean(data[data["camera"] == cam]["iou_drivable"])],
+                                   "iou_laneline": [np.mean(data[data["camera"] == cam]["iou_laneline"])],
+                                   "iou_bbox": [np.mean(data[data["camera"] == cam]["iou_bbox"])],
+                                   "iou_drivable_std": [np.std(data[data["camera"] == cam]["iou_drivable"])],
+                                   "iou_laneline_std": [np.std(data[data["camera"] == cam]["iou_laneline"])],
+                                   "iou_bbox_std": [np.std(data[data["camera"] == cam]["iou_bbox"])]})
+            cam_mean_dfs.append(cam_df)
+
+        all_mean_df = pd.DataFrame({"timestamp": [-1], "camera": ["all_mean"],
+                                    "iou_drivable": [np.mean(data["iou_drivable"])],
+                                    "iou_laneline": [np.mean(data["iou_laneline"])],
+                                    "iou_bbox": [np.mean(data["iou_bbox"])],
+                                    "iou_drivable_std": [np.std(data["iou_drivable"])],
+                                    "iou_laneline_std": [np.std(data["iou_laneline"])],
+                                    "iou_bbox_std": [np.std(data["iou_bbox"])]})
+
+        data_stats = pd.concat([all_mean_df] + cam_mean_dfs,
+                               axis=0, ignore_index=True)
+
+        data.to_csv(os.path.join(self.data_folder, "metric/2d_metric.csv"))
+        data_stats.to_csv(os.path.join(self.data_folder, "metric/2d_metric_stats.csv"))
 
     def process_one_frame(self, timestamp, index, cam_obj: CameraObj, metric):
 
@@ -172,7 +226,7 @@ class Evaluator2D:
 
     def pred_YOLO(self, image):
         # 运行目标检测
-        results = self.model_YOLO.predict(source=image, conf=0.5, save=False)
+        results = self.model_YOLO.predict(source=image, conf=0.5, save=False, verbose=False)
 
         # 获取预测结果
         detections = results[0]  # YOLO 只对单张图片返回一个结果
@@ -261,8 +315,8 @@ class Evaluator2D:
             # 在图像上绘制3D边界框
             points_2d = points_2d.astype(int)
 
-            for i in range(len(points_2d)-1):
-                projected_lanelines.append((tuple(points_2d[i]), tuple(points_2d[i+1])))
+            for i in range(len(points_2d) - 1):
+                projected_lanelines.append((tuple(points_2d[i]), tuple(points_2d[i + 1])))
 
         gt_laneline = np.zeros(image.shape[:2], dtype=np.uint8)
 
@@ -395,7 +449,7 @@ if __name__ == "__main__":
     # images_folder = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/cameras"
 
-    uniscene_root = "/data/pvbconverter_wenbo3/2024_07_05_15_10_35_pilotGtParser"
+    uniscene_root = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser_3dgs"
 
     images_folder = os.path.join(uniscene_root, "pvbGt/cameras")
     result_folder = os.path.join(uniscene_root, "metric/camera2D")
