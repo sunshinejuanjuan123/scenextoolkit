@@ -9,6 +9,8 @@
 import os
 import numpy as np
 
+os.environ["OPENBLAS_NUM_THREADS"] = '1'
+
 from scenextoolkit.scenemetric.model.fidscore.fid_score import (
     calculate_fid_given_paths,
     save_fid_stats,
@@ -77,7 +79,7 @@ def batch_compute_fid_stats(images_folder: str, result_folder: str = "../../metr
             continue
 
         print(camera_name)
-        save_path = os.path.join(result_folder, camera_name+".npz")
+        save_path = os.path.join(result_folder, camera_name + ".npz")
         compute_fid_stats(camera_path, save_path)
 
 
@@ -121,7 +123,7 @@ def test_single_compute():
     compute_fid_stats(folder1, batch_size=5)
     compute_fid_stats(folder2, batch_size=5)
 
-    fid = compute_fid_score(folder1+".npz", folder2+".npz")
+    fid = compute_fid_score(folder1 + ".npz", folder2 + ".npz")
 
     print(fid)
 
@@ -135,8 +137,8 @@ if __name__ == "__main__":
     # batch_compute_fid_stats(images_folder)
 
     # ====================
-    rebuild_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser_3dgs"
-    gt_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser"
+    rebuild_folder = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser_3dgs"
+    gt_folder = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser"
 
     rebuild_folder = os.path.join(rebuild_folder, 'metric/fid')
     gt_folder = os.path.join(gt_folder, 'metric/fid')
