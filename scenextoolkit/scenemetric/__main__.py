@@ -29,7 +29,7 @@ def run_tb_parse(args):
     """
     Parse tensorboard log to get metric.
     """
-    from scenextoolkit.scenemetric.tb_parser import tabulate_events as tb_parser
+    from scenextoolkit.scenemetric.tensorboard_parser import tabulate_events as tb_parser
     tb_parser(args.parse_tensorboard, os.path.join(args.input, 'metric', 'tensorboard.csv'))
 
 
