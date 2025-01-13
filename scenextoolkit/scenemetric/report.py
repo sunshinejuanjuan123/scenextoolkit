@@ -10,6 +10,7 @@ import os
 import pandas as pd
 
 uniscene_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser_3dgs"
+casename = uniscene_folder.split("/")[-1]
 
 metric_folder = os.path.join(uniscene_folder, "metric")
 output_file = os.path.join(metric_folder, "report.csv")
@@ -29,7 +30,7 @@ use_cols = {
 }
 
 # 合并顺序
-metric_order = ["TB", "FID", "2D", "3D"]
+metric_order = ["2D", "3D", "TB", "FID"]
 
 dataframes = []
 
@@ -45,6 +46,7 @@ merged_df = pd.concat(dataframes, axis=1)
 merged_df = merged_df.round(2)
 
 # 保存到新的CSV文件
+merged_df.insert(0, "casename", casename)
 merged_df.to_csv(output_file, index=False)
 
 print(f"saved to: {output_file}")
