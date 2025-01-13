@@ -42,6 +42,11 @@ class WarpedClient(Client):
         Copies a tree from S3 to the local file system.
         """
         cluster = src_path.split(":")[0]
+
+        # Remove trailing slashes
+        if src_path.endswith("/"):
+            src_path = src_path[:-1]
+
         for k, v in self.get_file_iterator(src_path):
             s3_file_path = "{}:s3://{}".format(cluster, k)
             local_path = s3_file_path.split(src_path)[1][1:]
