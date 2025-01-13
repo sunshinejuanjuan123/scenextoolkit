@@ -125,9 +125,12 @@ class Evaluator2D:
         self.scenario = ScenarioObj.from_proto_info(self.datas)
         self.cameras = CamerasObj.from_proto_info(self.datas)
         self.images = ImagesObj.from_proto_info(self.datas)
-        if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
-            self.init_mapGt()
-        self.mapgt = MapGt(os.path.join(self.data_folder, "mapGt/gt.jsonl"))
+        if os.path.exists(os.path.join(self.data_folder, "pilotGtParser/clip_hdmap.json")):
+            if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
+                self.init_mapGt()
+            self.mapgt = MapGt(os.path.join(self.data_folder, "mapGt/gt.jsonl"))
+        else:
+            self.mapgt = None
         self.metric = {}
 
     def init_mapGt(self):
@@ -202,7 +205,10 @@ class Evaluator2D:
 
     def process_one_frame(self, timestamp, index, cam_obj: CameraObj, metric):
 
-        lane_lines, drivable_areas = self.mapgt.get_current_submap(index)
+        if not self.mapgt is None:
+            lane_lines, drivable_areas = self.mapgt.get_current_submap(index)
+        else:
+            lane_lines, drivable_areas = [], []
         image_path = os.path.join(self.data_folder,
                                   self.images.get_image_by_id_and_timestamp(cam_obj._camera_id, timestamp))
         image = cv2.imread(image_path)
@@ -218,6 +224,10 @@ class Evaluator2D:
         metric["iou_drivable"] = iou_drivable
         metric["iou_laneline"] = iou_laneline
         metric["iou_bbox"] = iou_bbox
+
+        if self.mapgt is None:
+            metric["iou_drivable"] += 1000
+            metric["iou_laneline"] += 1000
 
         img = cv2.addWeighted(overlay, OVERLAY_ALPHA, img, 1 - OVERLAY_ALPHA, 0)
 
@@ -271,7 +281,10 @@ class Evaluator2D:
             points_2d = points_2d.astype(int)
             projected_drivableareas.append(points_2d)
 
-        gt_drivable = np.zeros(image.shape[:2], dtype=np.uint8)
+        if self.mapgt is None:
+            gt_drivable = np.ones(image.shape[:2], dtype=np.uint8) * 255
+        else:
+            gt_drivable = np.zeros(image.shape[:2], dtype=np.uint8)
 
         for projected_drivablearea in projected_drivableareas:
             # 对所有点进行裁剪，超出边界的点限制到图像边界上
@@ -289,7 +302,7 @@ class Evaluator2D:
 
         and_drivable = ((gt_drivable == 255) & pred_drivable).astype(bool)
         or_drivable = ((gt_drivable == 255) | pred_drivable).astype(bool)
-        iou_drivable = and_drivable.sum() / or_drivable.sum() * 100
+        iou_drivable = and_drivable.sum() / (or_drivable.sum() + 1e-6) * 100
 
         # 绘图
         overlay = plot_img.copy()
@@ -320,17 +333,22 @@ class Evaluator2D:
             for i in range(len(points_2d) - 1):
                 projected_lanelines.append((tuple(points_2d[i]), tuple(points_2d[i + 1])))
 
-        gt_laneline = np.zeros(image.shape[:2], dtype=np.uint8)
+        if self.mapgt is None:
+            gt_laneline = np.ones(image.shape[:2], dtype=np.uint8) * 255
+        else:
+            gt_laneline = np.zeros(image.shape[:2], dtype=np.uint8)
 
         for (start_, end_) in projected_lanelines:
             # 对所有点进行裁剪，超出边界的点限制到图像边界上
+            (start_, end_) = self.clip_point_to_image(start_, image.shape[1], image.shape[0]), \
+                self.clip_point_to_image(end_, image.shape[1], image.shape[0])
             cv2.line(gt_laneline, start_, end_, (255), 10)
 
         gt_laneline = cv2.resize(gt_laneline, TLNN_RESOLUTION)
 
         and_laneline = ((gt_laneline == 255) & pred_laneline).astype(bool)
         or_laneline = ((gt_laneline == 255) | pred_laneline).astype(bool)
-        iou_laneline = and_laneline.sum() / or_laneline.sum() * 100
+        iou_laneline = and_laneline.sum() / (or_laneline.sum() + 1e-6) * 100
 
         # 绘图
         overlay = plot_img.copy()
@@ -385,7 +403,7 @@ class Evaluator2D:
 
         or_bbox = (gt_bbox_img == 255) | (pred_bbox_img == 255)
         and_bbox = (gt_bbox_img == 255) & (pred_bbox_img == 255)
-        iou_bbox = and_bbox.sum() / or_bbox.sum() * 100
+        iou_bbox = and_bbox.sum() / (or_bbox.sum() + 1e-6) * 100
 
         # 绘图
         overlay = plot_img.copy()

@@ -37,18 +37,22 @@ def run_yolo(args):
     """
     Run yolo metric.
     """
-    from scenextoolkit.scenemetric.predict import predict_batch_images
+    from scenextoolkit.scenemetric.predict import Evaluator2D
     from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
+    uniscene_root = args.input
 
-    output_folder = os.path.join(args.input, 'metric', 'camera2D')
+    YOLO_MODEL = './test/model/yolo11m.pt'
+    result_folder = os.path.join(args.input, "metric/camera2D")
 
-    predict_batch_images(
-        os.path.join(args.input, 'pvbGt', 'cameras'),
-        output_folder,
-        os.path.join(os.path.dirname(os.path.dirname(scenextoolkit.__file__)), "test/model/yolo11m.pt"),
-    )
-    batch_create_grid_image(output_folder, output_folder + '-combine')
-    create_video_from_images(output_folder + '-combine', output_folder + '-combine.mp4')
+    Evaluator2D(args.input, result_folder, YOLO_MODEL).run()
+    save_folder = os.path.join(uniscene_root, "metric/camera2D-combine")
+    save_video = save_folder + '.mp4'
+
+    # 合并7V图片
+    batch_create_grid_image(result_folder, save_folder)
+
+    # 转换视频
+    create_video_from_images(save_folder, save_video)
 
 
 def predict_batch_images():
@@ -80,10 +84,15 @@ def predict_batch_images():
         run_yolo(args)
 
     if args.upload:
-        WarpedClient(args.aoss_config).copy_tree_2_s3(args.input, args.s3_path, args.multi_thread)
+        sub_folders = ["pvbGt/cameras", "pvbTrain"]
+        client = WarpedClient(args.aoss_config)
+        for sub_folder in sub_folders:
+            client.copy_tree_2_s3(os.path.join(args.input, sub_folder),
+                                  os.path.join(args.s3_path, sub_folder), args.multi_thread)
 
 
 if __name__ == '__main__':
     import sys
-    # sys.argv.extend(['-i', '/data/pvbconverter_ue/GtParse12_20', '-r'])
+    if len(sys.argv) == 1:
+        sys.argv.extend(['-i', '/data/pvbconverter_18/2024_07_07_17_26_33_j6eGtParser', '-r'])
     predict_batch_images()
