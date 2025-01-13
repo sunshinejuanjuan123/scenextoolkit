@@ -105,12 +105,12 @@ def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
     corners = np.array([
         [-dx / 2, -dy / 2, -dz / 2],
         [dx / 2, -dy / 2, -dz / 2],
-        [dx / 2,  dy / 2, -dz / 2],
-        [-dx / 2,  dy / 2, -dz / 2],
-        [-dx / 2, -dy / 2,  dz / 2],
-        [dx / 2, -dy / 2,  dz / 2],
-        [dx / 2,  dy / 2,  dz / 2],
-        [-dx / 2,  dy / 2,  dz / 2],
+        [dx / 2, dy / 2, -dz / 2],
+        [-dx / 2, dy / 2, -dz / 2],
+        [-dx / 2, -dy / 2, dz / 2],
+        [dx / 2, -dy / 2, dz / 2],
+        [dx / 2, dy / 2, dz / 2],
+        [-dx / 2, dy / 2, dz / 2],
     ])
     return corners
 
@@ -171,10 +171,10 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
 
     pcd2d_color = m.to_rgba(distances)
     for point, color in zip(pcd2d, pcd2d_color):
-        cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=4)
+        cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=1)
 
     # 遍历每个对象并绘制边界框
-    for obj in scenario.get_tracks_by_time(timestamp):
+    for obj_id, obj in scenario.get_tracks_by_time(timestamp).items():
 
         actor = Actor(obj)
 
@@ -280,6 +280,6 @@ if __name__ == '__main__':
 
     # ========== MODE 3: UNISCENE ==========
 
-    data_path = '/data/pvbconverter_wenbo/2024_09_02_12_21_40_pilotGtParser/plannerGt/unisceneproto.json'
-    camera_name = 'left_front_camera'
+    data_path = '/data/pvbconverter_18/2024_07_07_13_28_35_j6eGtParser/plannerGt/unisceneproto.json'
+    camera_name = 'center_camera_fov30'
     main(data_path, camera_name, index=None, interval=100)
