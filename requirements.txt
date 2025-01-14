@@ -1,0 +1,8 @@
+--index-url https://repo.sensetime.com/repository/pypi/simple/
+jsonlines
+mapxtoolkit
+xdataproto
+ultralytics
+logxtoolkit
+
+logxmining @ git+https://robot:t5mz6aZzhVQqD5X-Jsej@gitlab.senseauto.com/flow/logxminingsdk.git@dev
