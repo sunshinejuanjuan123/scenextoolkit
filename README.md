@@ -34,28 +34,17 @@ Table of Contents
 
 ## 1 安装方式
 
-```
+```sh
+pip3 install -r requirements.txt
 pip3 install . --no-deps --ignore-installed --force-reinstall
 ```
 
-安装依赖：
-```bash
+安装 `AOSS` 依赖：
+```sh
 wget https://quark.aoss.cn-sh-01.sensecoreapi-oss.cn/quarkoss/release/sdk/aoss-python-sdk-2.2.6.tar.gz
 tar -zxvf aoss-python-sdk-2.2.6.tar.gz
 cd aoss-python-sdk-2.2.6
 pip3 install .
-
-python -m pip install mapxtoolkit logxtoolkit xdataproto xdatalabel -i https://repo.sensetime.com/repository/pypi/simple/
-
-# dirty
-python -m pip install easydict
-
-git clone https://gitlab.senseauto.com/flow/logxminingsdk 
-cd logxminingsdk
-pip3 install .
-
-# 需对 numpy 降级
-
 ```
 
 ## 2 快速测试

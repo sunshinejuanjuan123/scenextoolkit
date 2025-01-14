@@ -1,7 +1,9 @@
 --index-url https://repo.sensetime.com/repository/pypi/simple/
+easydict
 jsonlines
 mapxtoolkit
 xdataproto
+xdatalabel
 ultralytics
 logxtoolkit
 
