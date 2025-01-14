@@ -53,10 +53,12 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
     else:
         if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
             client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
+            hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
         else:
-            raise NotImplementedError
+            # raise NotImplementedError
             # get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
-        hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
+            # hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
+            print("no map found")
 
     # 5 下载自车信息
     client.copy_tree_2_local(os.path.join(parser_path, "canbus"), os.path.join(save_path, "canbus"))
@@ -149,14 +151,14 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
     yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
         for item in yaml_dict:
-            download_papgt_data(item, save_path, client, False)
+            download_papgt_data(item, save_path, client, True)
     else:
         import multiprocessing as mp
         from tqdm import tqdm
 
         pool = mp.Pool(16)
         for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
-                                            [(clip_data, save_path, client, False) for clip_data in yaml_dict]),
+                                            [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
                         total=len(yaml_dict), desc='Downloading files'):
             pass
         pool.close()

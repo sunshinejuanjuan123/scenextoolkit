@@ -23,6 +23,7 @@ from mapxtoolkit.utils.transform import Transform
 from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
 from scenextoolkit.sceneconverter.uniscene2detr3d import proc_one_case_pvbgt2detr3d, dump_train_json_local
 from scenextoolkit.utils.exception import exception_handler
+from scenextoolkit.scenequery.elements import Camera
 
 
 def calculate_body_velocity(global_velocity: np.ndarray, roll: float, pitch: float, yaw: float):
@@ -87,25 +88,15 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     # 相机外参使用自车坐标系而不是相机坐标系
     data_dict["cameras"] = {}
     for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
-        cam_dict = {}
-        cam_dict["camera_id"] = i
-        cam_dict["camera_name"] = cam_name
-        cam_dict["camera_model"] = "PINHOLE" if not "fov195" in cam_name else "FISHEYE"
+
         folder = "/".join(os.path.join(pvb_path, cam_info["data_path"]).split("/")[:-1])
         img = Image.open(os.path.join(folder, os.listdir(folder)[0]))
-        cam_dict["width"] = img.size[0]
-        cam_dict["height"] = img.size[1]
-        cam_dict["intrinsic"] = pvb_intrinsics_matrix_to_params(cam_info["camera_intrinsic"])
-        cam_dict["intrinsic"]["distortion"] = np.array(cam_info["camera_dist"]).flatten().tolist()
-        # pvb world2cam => cam2world under cam => cam2world under ego
-        extrinsics = np.identity(4)
-        cam_info["extrinsic"] = np.array(cam_info["extrinsic"])
-        cam_info["extrinsic"] = np.linalg.inv(cam_info["extrinsic"])
-        extrinsics[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam_info["extrinsic"][:3, :3]
-        extrinsics[:3, 3] = cam_info["extrinsic"][:3, 3]
-        cam_dict["extrinsic"] = pvb_extrinsics_matrix_to_params(extrinsics)
-        # cam_dict["extrinsic_matrix"] = extrinsics.tolist()
-        data_dict["cameras"][cam_name] = cam_dict
+
+        cam_obj = Camera.from_pvbgt(i, cam_name, cam_info)
+        cam_obj._width = img.size[0]
+        cam_obj._height = img.size[1]
+
+        data_dict["cameras"][cam_name] = cam_obj.get_proto_info()
 
     # process lidar
     data_dict["lidars"] = {}
@@ -113,6 +104,8 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
         lidar_dict = {}
         lidar_dict["lidar_id"] = i
         lidar_dict["lidar_name"] = lidar_name
+        lidar_dict["extrinsic"] = {"translation": {"x": 0, "y": 0, "z": 0},
+                                   "rotation": {"w": 1, "x": 0, "y": 0, "z": 0}}
         data_dict["lidars"][lidar_name] = lidar_dict
 
     return data_dict
@@ -126,8 +119,12 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
     sensor_frame["timestamp"] = timestamp_uni
     sensor_frame["camera_data"] = []
     for cam in frame_data["sensors"]["cameras"].keys():
+        cam_obj = Camera.from_pvbgt(data_dict["cameras"][cam]["camera_id"], cam, frame_data["sensors"]["cameras"][cam])
+        cam_obj._width = data_dict["cameras"][cam]["width"]
+        cam_obj._height = data_dict["cameras"][cam]["height"]
         sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"],
-                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"])})
+                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"]),
+                                            "camera": cam_obj.get_proto_info()})
     sensor_frame["lidar_data"] = []
     for lidar in frame_data["sensors"]["lidar"].keys():
         sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"],
@@ -232,7 +229,7 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 ##############################################
 
 @exception_handler
-def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
     parser_path = os.path.join(root_path, "pilotGtParser")
     pvb_path = os.path.join(root_path, "pvbGt")
@@ -258,6 +255,9 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
 
     csv_data = pd.read_csv(csv_path)
     anno_gts = load_jsonl(anno_path)
+
+    if anno_slice is not None:
+        anno_gts = anno_gts[anno_slice]
 
     # 获取索引
     gps_result = parser_ego_state_fro_csv(csv_data)
@@ -292,13 +292,24 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = ""):
             init = True
             # t = Transform(*gps_data["llh"])
             # use clip_map enu_origin
-            enu_origin = load_json(os.path.join(parser_path, "clip_hdmap.json"))["value0"]["header"]["origin"]
-            data_dict["enu_origin"] = {
-                "longitude": enu_origin["lon"],
-                "latitude": enu_origin["lat"],
-                "elevation": enu_origin["height"]
-            }
-            t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
+            clipmap_file = os.path.join(parser_path, "clip_hdmap.json")
+            if os.path.exists(clipmap_file):
+                enu_origin = load_json(clipmap_file)["value0"]["header"]["origin"]
+                data_dict["enu_origin"] = {
+                    "longitude": enu_origin["lon"],
+                    "latitude": enu_origin["lat"],
+                    "elevation": enu_origin["height"]
+                }
+                t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
+            else:
+                enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
+                data_dict["enu_origin"] = {
+                    "longitude": enu_origin[0],
+                    "latitude": enu_origin[1],
+                    "elevation": enu_origin[2]
+                }
+                t = Transform(*enu_origin)
+
             papgt_sensor_info_init(data_dict, pvb_path, frame_data)
             data_dict["tracks"][sdc_track_index] = {
                 "object_id": sdc_track_index,
