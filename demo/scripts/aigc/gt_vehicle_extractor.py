@@ -112,6 +112,7 @@ def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
         [dx / 2,  dy / 2,  dz / 2],
         [-dx / 2,  dy / 2,  dz / 2],
     ])
+    corners *= 1.5
     return corners
 
 
