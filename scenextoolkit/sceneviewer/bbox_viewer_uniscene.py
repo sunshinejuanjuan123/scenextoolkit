@@ -28,7 +28,7 @@ from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Track as TrackObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
 from scenextoolkit.scenequery.elements import Cameras as CamerasObj
-from scenextoolkit.scenequery.elements import SensorData as ImagesObj
+from scenextoolkit.scenequery.elements import SensorFrames as ImagesObj
 
 
 @unique
@@ -229,7 +229,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
     start = True
     scenario = ScenarioObj.from_proto_info(datas)
     cameras = CamerasObj.from_proto_info(datas)
-    images = ImagesObj.from_proto_info(datas)
+    images = ImagesObj.from_proto_info(datas['sensor_frames'])
 
     for timestamp in datas["timestamps_seconds"]:
 

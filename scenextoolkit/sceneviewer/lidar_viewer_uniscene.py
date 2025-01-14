@@ -15,7 +15,7 @@ import time
 import numpy as np
 import open3d as o3d
 
-from scenextoolkit.scenequery.elements import SensorData, Scenario
+from scenextoolkit.scenequery.elements import SensorFrames, Scenario
 
 
 class PointCloudVisualizer:
@@ -244,7 +244,7 @@ def get_data(data_path: str):
         datas = json.load(f)
 
     scenario = Scenario.from_proto_info(datas)
-    sensor_data = SensorData.from_proto_info(datas)
+    sensor_data = SensorFrames.from_proto_info(datas['sensor_frames'])
 
     pcd_files = []
     objects_sequence = []
@@ -252,7 +252,7 @@ def get_data(data_path: str):
     for timestamp in datas["timestamps_seconds"]:
 
         pcd_files.append(os.path.join(data_folder, sensor_data._lidars_by_timestamp[timestamp]))
-        objects_sequence.append([obj.get_bbox() for obj in scenario.get_tracks_by_time(timestamp)])
+        objects_sequence.append([obj.get_bbox() for obj in scenario.get_tracks_by_time(timestamp).values()])
 
     return pcd_files, objects_sequence
 

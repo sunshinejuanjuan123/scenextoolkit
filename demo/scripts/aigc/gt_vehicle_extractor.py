@@ -28,7 +28,7 @@ from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Track as TrackObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
 from scenextoolkit.scenequery.elements import Cameras as CamerasObj
-from scenextoolkit.scenequery.elements import SensorData as ImagesObj
+from scenextoolkit.scenequery.elements import SensorFrames as ImagesObj
 
 
 @unique
@@ -105,12 +105,12 @@ def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
     corners = np.array([
         [-dx / 2, -dy / 2, -dz / 2],
         [dx / 2, -dy / 2, -dz / 2],
-        [dx / 2,  dy / 2, -dz / 2],
-        [-dx / 2,  dy / 2, -dz / 2],
-        [-dx / 2, -dy / 2,  dz / 2],
-        [dx / 2, -dy / 2,  dz / 2],
-        [dx / 2,  dy / 2,  dz / 2],
-        [-dx / 2,  dy / 2,  dz / 2],
+        [dx / 2, dy / 2, -dz / 2],
+        [-dx / 2, dy / 2, -dz / 2],
+        [-dx / 2, -dy / 2, dz / 2],
+        [dx / 2, -dy / 2, dz / 2],
+        [dx / 2, dy / 2, dz / 2],
+        [-dx / 2, dy / 2, dz / 2],
     ])
     corners *= 1.5
     return corners
@@ -200,7 +200,7 @@ def main(data_path: str, camera_names: list[str], index: int = None, interval: i
 
     scenario = ScenarioObj.from_proto_info(datas)
     cameras = CamerasObj.from_proto_info(datas)
-    images = ImagesObj.from_proto_info(datas)
+    images = ImagesObj.from_proto_info(datas['sensor_frames'])
 
     for timestamp in datas["timestamps_seconds"]:
         process_one_frame(timestamp, cameras, images, scenario, camera_names, data_folder)
@@ -208,7 +208,7 @@ def main(data_path: str, camera_names: list[str], index: int = None, interval: i
 
 if __name__ == '__main__':
 
-    data_path = '/data/pvbconverter_wenbo3/2024_07_05_15_10_35_pilotGtParser/plannerGt/unisceneproto.json'
+    data_path = '/data/pvbconverter_wenbo2/2024_11_05_10_08_42_pilotGtParser/plannerGt/unisceneproto.json'
     camera_names = ['center_camera_fov120', 'center_camera_fov30', 'left_front_camera', 'left_rear_camera',
                     'rear_camera', 'right_front_camera', 'right_rear_camera']
     main(data_path, camera_names, index=None, interval=100)

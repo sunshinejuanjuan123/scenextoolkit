@@ -21,7 +21,7 @@ from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
 from scenextoolkit.scenequery.elements import Camera as CameraObj
 from scenextoolkit.scenequery.elements import Cameras as CamerasObj
-from scenextoolkit.scenequery.elements import SensorData as ImagesObj
+from scenextoolkit.scenequery.elements import SensorFrames as ImagesObj
 
 OVERLAY_ALPHA = 0.4
 TLNN_RESOLUTION = (int(640 * 2), int(360 * 2))
@@ -124,7 +124,7 @@ class Evaluator2D:
             self.datas = json.load(f)
         self.scenario = ScenarioObj.from_proto_info(self.datas)
         self.cameras = CamerasObj.from_proto_info(self.datas)
-        self.images = ImagesObj.from_proto_info(self.datas)
+        self.images = ImagesObj.from_proto_info(self.datas['sensor_frames'])
         if os.path.exists(os.path.join(self.data_folder, "pilotGtParser/clip_hdmap.json")):
             if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
                 self.init_mapGt()

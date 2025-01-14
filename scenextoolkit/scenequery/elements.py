@@ -1,3 +1,12 @@
+#!/usr/bin/python3
+# -*- coding:utf-8 -*-
+'''
+@Author: zhangjiahao1@senseauto.com
+@Date: 2025/01/14 11:24:15
+@Desc:
+
+'''
+
 import json
 import numpy as np
 from scipy.spatial.transform import Rotation as R
@@ -17,18 +26,20 @@ class Camera(BaseElement):
 
     def __init__(self):
 
-        self._camera_id = -1
-        self._camera_name = ''
-        self._camera_model = ''
-        self._width = -1
-        self._height = -1
-        self._dist_coeffs = []
-        self._extrinsic_matrix = np.identity(4)  # under自车右手系
-        self._intrinsic_matrix = np.identity(3)
+        self._camera_id: int = -1
+        self._camera_name: str = ''
+        self._camera_model: str = ''
+        self._width: int = -1
+        self._height: int = -1
+        self._dist_coeffs: typing.List[float] = []
+        self._extrinsic_matrix: np.ndarray = np.identity(4)  # under自车右手系
+        self._intrinsic_matrix: np.ndarray = np.identity(3)
 
     @staticmethod
-    def from_nuscenes_uniad(cam_id, cam_name, cam_info):
-
+    def from_nuscenes_uniad(cam_id: int, cam_name: str, cam_info: typing.Dict) -> 'Camera':
+        """
+        从nuScenes获取unified camera
+        """
         cam = Camera()
         cam._camera_id = cam_id
         cam._camera_name = cam_name
@@ -50,8 +61,10 @@ class Camera(BaseElement):
         return cam
 
     @staticmethod
-    def from_pvbgt(cam_id, cam_name, cam_info):
-
+    def from_pvbgt(cam_id: int, cam_name: str, cam_info: typing.Dict) -> 'Camera':
+        """
+        从pvbgt获取unified camera
+        """
         cam = Camera()
         cam._camera_id = cam_id
         cam._camera_name = cam_name
@@ -64,7 +77,10 @@ class Camera(BaseElement):
         return cam
 
     @staticmethod
-    def from_ue_proto_info(proto_info):
+    def from_ue_proto_info(proto_info: typing.Dict) -> 'Camera':
+        """
+        从ue输出的uniscene proto info获取unified camera
+        """
         cam = Camera()
         cam._camera_id = proto_info['camera_id']
         cam._camera_name = proto_info['camera_name']
@@ -93,7 +109,10 @@ class Camera(BaseElement):
         return cam
 
     @staticmethod
-    def from_proto_info(proto_info):
+    def from_proto_info(proto_info: typing.Dict) -> 'Camera':
+        """
+        从标准来源的uniscene proto info获取unified camera
+        """
         cam = Camera()
         cam._camera_id = proto_info['camera_id']
         cam._camera_name = proto_info['camera_name']
@@ -116,13 +135,15 @@ class Camera(BaseElement):
 
         return cam
 
-    def set_shape(self, width, height):
+    def set_shape(self, width: int, height: int):
 
         self._width = width
         self._height = height
 
-    def get_intrinsic_proto_param(self):
-
+    def get_intrinsic_proto_param(self) -> typing.Dict:
+        """
+        从unified camera内参矩阵获取uniscene proto格式的内参参数
+        """
         intrinsic = {}
         intrinsic['fx'] = self._intrinsic_matrix[0, 0]
         intrinsic['fy'] = self._intrinsic_matrix[1, 1]
@@ -132,7 +153,10 @@ class Camera(BaseElement):
 
         return intrinsic
 
-    def get_extrinsic_proto_param(self):
+    def get_extrinsic_proto_param(self) -> typing.Dict:
+        """
+        从unified camera外参矩阵获取uniscene proto格式的外参参数
+        """
 
         extrinsic = {}
         quat = R.from_matrix(self._extrinsic_matrix[:3, :3]).as_quat()
@@ -142,7 +166,10 @@ class Camera(BaseElement):
 
         return extrinsic
 
-    def get_proto_info(self):
+    def get_proto_info(self) -> typing.Dict:
+        """
+        从unified camera获取uniscene proto格式的camera信息
+        """
 
         cam_dict = {}
         cam_dict['camera_id'] = self._camera_id
@@ -155,12 +182,18 @@ class Camera(BaseElement):
 
         return cam_dict
 
-    def get_camera_coordinate_extrinsic_camera_to_ego(self):
+    def get_camera_coordinate_extrinsic_camera_to_ego(self) -> np.ndarray:
+        """
+        从unified camera获取ego坐标系下的camera坐标系到ego的外参矩阵
+        """
         extrinsic_matrix = self._extrinsic_matrix.copy()
         extrinsic_matrix[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ extrinsic_matrix[:3, :3]
         return extrinsic_matrix
 
-    def get_camera_coordinate_extrinsic_ego_to_image(self):
+    def get_camera_coordinate_extrinsic_ego_to_image(self) -> np.ndarray:
+        """
+        从unified camera获取ego坐标系下的ego到camera到image的转换矩阵
+        """
         w2c = self.get_camera_coordinate_extrinsic_camera_to_ego()
         c2i = self._intrinsic_matrix @ np.linalg.inv(w2c)
         return c2i
@@ -168,10 +201,13 @@ class Camera(BaseElement):
 
 class Cameras(BaseElement):
     def __init__(self):
-        self._cameras = {}
+        self._cameras: typing.Dict[int, Camera] = {}
 
     @staticmethod
-    def from_proto_info(proto_info: dict, ue=False) -> 'Cameras':
+    def from_proto_info(proto_info: typing.Dict, ue: bool = False) -> 'Cameras':
+        """
+        从uniscene proto info获取unified cameras
+        """
         cameras = Cameras()
         for camera in proto_info['cameras']:
             if not ue:
@@ -180,63 +216,78 @@ class Cameras(BaseElement):
                 cameras._cameras[camera['camera_name']] = Camera.from_ue_proto_info(camera)
         return cameras
 
-    def get_proto_info(self):
+    def get_proto_info(self) -> typing.Dict:
         cameras = {}
         cameras['cameras'] = [cam.get_proto_info() for cam in self._cameras.values()]
         return cameras
 
 
-class SensorData(BaseElement):
-    def __init__(self):
-        self._images_by_timestamp = {}
-        self._lidars_by_timestamp = {}
-        self._frame_ids = []
-        self._timestamps = []
-
-    @staticmethod
-    def from_proto_info(proto_info: typing.Dict) -> 'SensorData':
-        sensor_data = SensorData()
-        for sensor_frame in proto_info['sensor_frames']:
-            sensor_data._images_by_timestamp[sensor_frame['timestamp']] = {}
-            for image in sensor_frame['camera_data']:
-                sensor_data._images_by_timestamp[sensor_frame['timestamp']][image['sensor_id']] = image['file_path']
-            for lidar in sensor_frame['lidar_data']:
-                sensor_data._lidars_by_timestamp[sensor_frame['timestamp']] = lidar['file_path']
-            sensor_data._frame_ids.append(sensor_frame['frame_id'])
-            sensor_data._timestamps.append(sensor_frame['timestamp'])
-        return sensor_data
-
-    def get_proto_info(self):
-        sensor_datas = []
-        for timestamp in self._timestamps:
-            sensor_data = {}
-            sensor_data['frame_id'] = self._frame_ids[self._timestamps.index(timestamp)]
-            sensor_data['timestamp'] = timestamp
-            sensor_data['camera_data'] = [{'sensor_id': cam_id, 'file_path': img}
-                                          for cam_id, img in self._images_by_timestamp[timestamp].items()]
-            sensor_data['lidar_data'] = [{'sensor_id': -1, 'file_path': self._lidars_by_timestamp[timestamp]}] if timestamp in self._lidars_by_timestamp else []
-            sensor_datas.append(sensor_data)
-        return sensor_datas
-
-    def get_image_by_id_and_timestamp(self, cam_id, timestamp):
-        return self._images_by_timestamp[timestamp][cam_id]
-
-
 class Lidar(BaseElement):
     def __init__(self):
-        self._lidar_id = -1
-        self._lidar_name = ''
-        self._extrinsic_matrix = np.identity(4)  # under自车右手系
+        self._lidar_id: int = -1
+        self._lidar_name: str = ''
+        self._extrinsic_matrix: np.ndarray = np.identity(4)  # under自车右手系
 
     @staticmethod
-    def from_nuscenes_uniad(lidar_id, lidar_name, lidar_info):
-        # TODO: 需要实现
-        raise NotImplementedError
+    def from_pvbgt(lidar_name: str) -> 'Lidar':
+        lidar = Lidar()
+        lidar._lidar_name = lidar_name
+        return lidar
+
+    def get_proto_info(self) -> typing.Dict:
+        lidar = {}
+        lidar['lidar_id'] = self._lidar_id
+        lidar['lidar_name'] = self._lidar_name
+        lidar['extrinsic'] = {
+            'quaternion': {'x': 0, 'y': 0, 'z': 0, 'w': 1},
+            'translation': {'x': 0, 'y': 0, 'z': 0}
+        }
+        return lidar
+
+
+class SensorFrames(BaseElement):
+    """
+    TODO: 支持lidar、camera的per-frame内外参
+    """
+
+    def __init__(self):
+        self._images_by_timestamp: typing.Dict[float, typing.Dict[int, str]] = {}
+        self._lidars_by_timestamp: typing.Dict[float, str] = {}
+        self._frame_ids_by_timestamp: typing.Dict[float, int] = {}
 
     @staticmethod
-    def from_pvbgt():
-        # TODO: 需要实现
-        raise NotImplementedError
+    def from_proto_info(proto_info: typing.Dict) -> 'SensorFrames':
+        """
+        从uniscene proto info获取unified sensor frames
+        """
+        sensor_frames = SensorFrames()
+        for sensor_frame in proto_info:
+            sensor_frames._images_by_timestamp[sensor_frame['timestamp']] = {}
+            for image in sensor_frame['camera_data']:
+                sensor_frames._images_by_timestamp[sensor_frame['timestamp']][image['sensor_id']] = image['file_path']
+            for lidar in sensor_frame['lidar_data']:
+                sensor_frames._lidars_by_timestamp[sensor_frame['timestamp']] = lidar['file_path']
+            sensor_frames._frame_ids_by_timestamp[sensor_frame['timestamp']] = sensor_frame['frame_id']
+
+        return sensor_frames
+
+    def get_proto_info(self) -> typing.Dict:
+        """
+        从unified sensor frames获取uniscene proto format的sensor frames
+        """
+        sensor_frames = []
+        for timestamp, frame_id in self._frame_ids_by_timestamp.items():
+            sensor_frame = {}
+            sensor_frame['frame_id'] = frame_id
+            sensor_frame['timestamp'] = timestamp
+            sensor_frame['camera_data'] = [{'sensor_id': cam_id, 'file_path': img}
+                                           for cam_id, img in self._images_by_timestamp[timestamp].items()]
+            sensor_frame['lidar_data'] = [{'sensor_id': -1, 'file_path': self._lidars_by_timestamp[timestamp]}] if timestamp in self._lidars_by_timestamp else []
+            sensor_frames.append(sensor_frame)
+        return sensor_frames
+
+    # def get_image_by_id_and_timestamp(self, cam_id, timestamp):
+    #     return self._images_by_timestamp[timestamp][cam_id]
 
 
 class ObjectState(BaseElement):
@@ -269,28 +320,28 @@ class ObjectState(BaseElement):
             corners = np.array([
                 [-dx / 2, -dy / 2, -dz / 2],
                 [dx / 2, -dy / 2, -dz / 2],
-                [dx / 2,  dy / 2, -dz / 2],
-                [-dx / 2,  dy / 2, -dz / 2],
-                [-dx / 2, -dy / 2,  dz / 2],
-                [dx / 2, -dy / 2,  dz / 2],
-                [dx / 2,  dy / 2,  dz / 2],
-                [-dx / 2,  dy / 2,  dz / 2],
+                [dx / 2, dy / 2, -dz / 2],
+                [-dx / 2, dy / 2, -dz / 2],
+                [-dx / 2, -dy / 2, dz / 2],
+                [dx / 2, -dy / 2, dz / 2],
+                [dx / 2, dy / 2, dz / 2],
+                [-dx / 2, dy / 2, dz / 2],
             ])
             return corners
 
     def __init__(self):
-        self._timestamp = -1
-        self._center_pos = [0, 0, 0]
-        self._shape = [0, 0, 0]
-        self._heading = -1
-        self._velocity = [0, 0, 0]
-        self._acc = [0, 0, 0]
-        self._valid = False
-        self._position_from_ego = None
-        self._velocity_from_ego = None
-        self._heading_from_ego = None
-        self._pvb_attributes = {}
-        self.quaternion = [0, 0, 0, 1]
+        self._timestamp: float = -1
+        self._center_pos: typing.List[float] = [0, 0, 0]
+        self._shape: typing.List[float] = [0, 0, 0]
+        self._heading: float = -1
+        self._velocity: typing.List[float] = [0, 0, 0]
+        self._acc: typing.List[float] = [0, 0, 0]
+        self._valid: bool = False
+        self._position_from_ego: typing.Dict = None
+        self._velocity_from_ego: typing.Dict = None
+        self._heading_from_ego: float = None
+        self._pvb_attributes: typing.Dict = {}
+        self.quaternion: typing.List[float] = [0, 0, 0, 1]
 
     @staticmethod
     def from_proto_info(proto_info: typing.Dict) -> 'ObjectState':
@@ -436,4 +487,4 @@ if __name__ == '__main__':
     data = json.load(open('/data/pvbconverter_wenbo/2024_09_02_12_21_40_pilotGtParser/plannerGt/unisceneproto.json'))
     print(Scenario.from_proto_info(data).get_tracks_by_time(data['timestamps_seconds'][0]))
     print(Cameras.from_proto_info(data).get_proto_info())
-    print(SensorData.from_proto_info(data).get_proto_info())
+    print(SensorFrames.from_proto_info(data['sensor_frames']).get_proto_info())
