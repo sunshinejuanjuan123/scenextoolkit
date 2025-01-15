@@ -25,6 +25,8 @@ from mapxtoolkit.mapparser.senseauto import element as Sense
 from mapxtoolkit.mapquery import HDMapQuery
 from mapxtoolkit.maprouting import HDMapRouting
 
+import shapely
+
 
 class PAPGTViewer:
 
@@ -131,8 +133,12 @@ class PAPGTViewer:
             else:
                 geometry = line.geometry
 
+            if isinstance(line, Sense.Line):
+                geometry2 = shapely.LineString([[point.x, point.y] for point in geometry])
+            else:
+                geometry2 = shapely.LineString([[point.x, point.y] for point in geometry] + [[geometry[0].x, geometry[0].y]])
             # 车道线的所有点
-            points = np.array([[point.x, point.y] for point in geometry])
+            points = np.array([[point.x, point.y] for point in geometry2.interpolate(np.linspace(0, 1, int(geometry2.length / 1)), True)])
 
             # 将点进行平移 (xg, yg)
             points_translated = points + np.array([self.cur_x, self.cur_y])
@@ -341,7 +347,7 @@ if __name__ == '__main__':
         folder = '/data/e2e/daytime_urban_sample00000'
         folder = '/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser'
         folder = '/data/pvbconverter_wenbo2/2024_11_04_16_12_00_pilotGtParser'
-
+        folder = '/data/pvbconverter_18/2024_07_07_17_26_33_j6eGtParser'
     # inspva_path = os.path.join(folder, 'bynav_inspva.csv')
     # gt_label_path = os.path.join(folder, 'gt.jsonl')
     # hdmap_path = os.path.join(folder, 'clip_hdmap.json')
