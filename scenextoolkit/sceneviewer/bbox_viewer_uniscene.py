@@ -150,7 +150,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     camera = cameras._cameras[camera_name]
 
     # 加载图像
-    image_name = images._images_by_timestamp[timestamp][camera._camera_id]
+    image_name = images.get_image_by_id_and_timestamp(camera._camera_id, timestamp)
     image = cv2.imread(os.path.join(data_folder, image_name))
     image_height, image_width = image.shape[:2]
 

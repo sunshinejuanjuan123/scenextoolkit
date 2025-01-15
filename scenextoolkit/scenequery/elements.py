@@ -286,8 +286,8 @@ class SensorFrames(BaseElement):
             sensor_frames.append(sensor_frame)
         return sensor_frames
 
-    # def get_image_by_id_and_timestamp(self, cam_id, timestamp):
-    #     return self._images_by_timestamp[timestamp][cam_id]
+    def get_image_by_id_and_timestamp(self, cam_id, timestamp):
+        return self._images_by_timestamp[timestamp][cam_id]
 
 
 class ObjectState(BaseElement):
