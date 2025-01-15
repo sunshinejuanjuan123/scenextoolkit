@@ -10,20 +10,22 @@
 import os
 import numpy as np
 import pandas as pd
+import json
+
 from enum import Enum
 from PIL import Image
 from scipy.spatial.transform import Rotation
-import json
+from mapxtoolkit.utils.transform import Transform
 
 from scenextoolkit.utils.file import load_jsonl, save_json, load_json
 from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
 from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
 from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
-from mapxtoolkit.utils.transform import Transform
 from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
-from scenextoolkit.sceneconverter.uniscene2detr3d import proc_one_case_pvbgt2detr3d, dump_train_json_local
+# from scenextoolkit.sceneconverter.uniscene2detr3d import proc_one_case_pvbgt2detr3d, dump_train_json_local
 from scenextoolkit.utils.exception import exception_handler
 from scenextoolkit.scenequery.elements import Camera
+from scenextoolkit.utils.distortion_mask import generate_dist_mask
 
 
 def calculate_body_velocity(global_velocity: np.ndarray, roll: float, pitch: float, yaw: float):
@@ -92,9 +94,7 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
         folder = "/".join(os.path.join(pvb_path, cam_info["data_path"]).split("/")[:-1])
         img = Image.open(os.path.join(folder, os.listdir(folder)[0]))
 
-        cam_obj = Camera.from_pvbgt(i, cam_name, cam_info)
-        cam_obj._width = img.size[0]
-        cam_obj._height = img.size[1]
+        cam_obj = Camera.from_pvbgt(i, cam_name, cam_info, img.size[0], img.size[1])
 
         data_dict["cameras"][cam_name] = cam_obj.get_proto_info()
 
@@ -119,9 +119,8 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
     sensor_frame["timestamp"] = timestamp_uni
     sensor_frame["camera_data"] = []
     for cam in frame_data["sensors"]["cameras"].keys():
-        cam_obj = Camera.from_pvbgt(data_dict["cameras"][cam]["camera_id"], cam, frame_data["sensors"]["cameras"][cam])
-        cam_obj._width = data_dict["cameras"][cam]["width"]
-        cam_obj._height = data_dict["cameras"][cam]["height"]
+        cam_obj = Camera.from_pvbgt(data_dict["cameras"][cam]["camera_id"], cam, frame_data["sensors"]["cameras"][cam],
+                                    data_dict["cameras"][cam]["width"], data_dict["cameras"][cam]["height"])
         sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"],
                                             "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"]),
                                             "camera": cam_obj.get_proto_info()})
@@ -336,6 +335,8 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
     save_json(save_path, data_dict)
 
     mining(root_path)
+
+    generate_dist_mask(root_path)
 
     # dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
     # dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))

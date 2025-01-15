@@ -9,8 +9,23 @@
 
 import json
 import numpy as np
-from scipy.spatial.transform import Rotation as R
 import typing
+
+from scipy.spatial.transform import Rotation as R
+
+
+def list3d_to_point(point: typing.List[float]) -> typing.Dict[str, float]:
+    """
+    将3D点转换为numpy数组
+    """
+    return {"x": point[0], "y": point[1], "z": point[2]}
+
+
+def point_to_list3d(point: typing.Dict[str, float]) -> typing.List[float]:
+    """
+    将numpy数组转换为3D点
+    """
+    return [point['x'], point['y'], point['z']]
 
 
 class BaseElement:
@@ -61,7 +76,7 @@ class Camera(BaseElement):
         return cam
 
     @staticmethod
-    def from_pvbgt(cam_id: int, cam_name: str, cam_info: typing.Dict) -> 'Camera':
+    def from_pvbgt(cam_id: int, cam_name: str, cam_info: typing.Dict, width: int, height: int) -> 'Camera':
         """
         从pvbgt获取unified camera
         """
@@ -73,6 +88,8 @@ class Camera(BaseElement):
         cam._extrinsic_matrix = np.linalg.inv(np.array(cam_info['extrinsic']))
         cam._extrinsic_matrix[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam._extrinsic_matrix[:3, :3]
         cam._dist_coeffs = np.array(cam_info['camera_dist']).flatten().tolist()
+        cam._width = width
+        cam._height = height
 
         return cam
 
@@ -198,10 +215,38 @@ class Camera(BaseElement):
         c2i = self._intrinsic_matrix @ np.linalg.inv(w2c)
         return c2i
 
+    @property
+    def name(self) -> str:
+        return self._camera_name
+
+    @property
+    def id(self) -> int:
+        return self._camera_id
+
+    @property
+    def width(self) -> int:
+        return self._width
+
+    @property
+    def height(self) -> int:
+        return self._height
+
+    @property
+    def dist_coeffs(self) -> typing.List[float]:
+        return self._dist_coeffs
+
+    @property
+    def intrinsic_matrix(self) -> np.ndarray:
+        return self._intrinsic_matrix.copy()
+
+    @property
+    def extrinsic_matrix(self) -> np.ndarray:
+        return self._extrinsic_matrix.copy()
+
 
 class Cameras(BaseElement):
     def __init__(self):
-        self._cameras: typing.Dict[int, Camera] = {}
+        self._cameras: typing.Dict[str, Camera] = {}
 
     @staticmethod
     def from_proto_info(proto_info: typing.Dict, ue: bool = False) -> 'Cameras':
@@ -209,17 +254,22 @@ class Cameras(BaseElement):
         从uniscene proto info获取unified cameras
         """
         cameras = Cameras()
-        for camera in proto_info['cameras']:
+        for camera in proto_info:
             if not ue:
                 cameras._cameras[camera['camera_name']] = Camera.from_proto_info(camera)
             else:
                 cameras._cameras[camera['camera_name']] = Camera.from_ue_proto_info(camera)
         return cameras
 
-    def get_proto_info(self) -> typing.Dict:
-        cameras = {}
-        cameras['cameras'] = [cam.get_proto_info() for cam in self._cameras.values()]
+    def get_proto_info(self) -> typing.List[typing.Dict]:
+        cameras = [cam.get_proto_info() for cam in self._cameras.values()]
         return cameras
+
+    def get_cameras(self) -> typing.List[Camera]:
+        return [cam for cam in self._cameras.values()]
+
+    def get_camera_by_name(self, name: str) -> Camera:
+        return self._cameras[name]
 
 
 class Lidar(BaseElement):
@@ -231,6 +281,7 @@ class Lidar(BaseElement):
     @staticmethod
     def from_pvbgt(lidar_name: str) -> 'Lidar':
         lidar = Lidar()
+        lidar._lidar_id = 0
         lidar._lidar_name = lidar_name
         return lidar
 
@@ -289,6 +340,9 @@ class SensorFrames(BaseElement):
     def get_image_by_id_and_timestamp(self, cam_id, timestamp):
         return self._images_by_timestamp[timestamp][cam_id]
 
+    def get_lidar_by_timestamp(self, timestamp):
+        return self._lidars_by_timestamp[timestamp]
+
 
 class ObjectState(BaseElement):
 
@@ -303,7 +357,7 @@ class ObjectState(BaseElement):
             self.corner_points: np.ndarray = self.get_bbox_corners(self.dx, self.dy, self.dz)
 
         def _init_from_uniscene(self, obj: 'ObjectState'):
-            self.x, self.y, self.z = obj._position_from_ego['x'], obj._position_from_ego['y'], obj._position_from_ego['z']
+            self.x, self.y, self.z = obj._position_from_ego
             self.dx, self.dy, self.dz = obj._shape
             self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
 
@@ -341,7 +395,7 @@ class ObjectState(BaseElement):
         self._velocity_from_ego: typing.Dict = None
         self._heading_from_ego: float = None
         self._pvb_attributes: typing.Dict = {}
-        self.quaternion: typing.List[float] = [0, 0, 0, 1]
+        self._quaternion: typing.List[float] = [0, 0, 0, 1]
 
     @staticmethod
     def from_proto_info(proto_info: typing.Dict) -> 'ObjectState':
@@ -353,12 +407,12 @@ class ObjectState(BaseElement):
         object_state._velocity = [proto_info['velocity_x'], proto_info['velocity_y'], 0]
         object_state._acc = [proto_info['acceleration_x'], proto_info['acceleration_y'], 0]
         object_state._valid = proto_info['valid']
-        object_state._position_from_ego = proto_info['position_from_ego'] if 'position_from_ego' in proto_info else None
-        object_state._velocity_from_ego = proto_info['velocity_from_ego'] if 'velocity_from_ego' in proto_info else None
+        object_state._position_from_ego = point_to_list3d(proto_info['position_from_ego']) if 'position_from_ego' in proto_info else None
+        object_state._velocity_from_ego = point_to_list3d(proto_info['position_from_ego']) if 'velocity_from_ego' in proto_info else None
         object_state._heading_from_ego = proto_info['heading_from_ego'] if 'heading_from_ego' in proto_info else None
         object_state._pvb_attributes = json.loads(proto_info['pvb_attributes']) if ('pvb_attributes' in proto_info and proto_info['pvb_attributes'] != "") else None
-        object_state.quaternion = [proto_info['quaternion']['x'], proto_info['quaternion']['y'],
-                                   proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
+        object_state._quaternion = [proto_info['quaternion']['x'], proto_info['quaternion']['y'],
+                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
         return object_state
 
     def get_proto_info(self) -> typing.Dict:
@@ -377,17 +431,17 @@ class ObjectState(BaseElement):
         object_state['acceleration_y'] = self._acc[1]
         object_state['valid'] = self._valid
         if self._position_from_ego is not None:
-            object_state['position_from_ego'] = self._position_from_ego
+            object_state['position_from_ego'] = list3d_to_point(self._position_from_ego)
         if self._velocity_from_ego is not None:
-            object_state['velocity_from_ego'] = self._velocity_from_ego
+            object_state['velocity_from_ego'] = list3d_to_point(self._velocity_from_ego)
         if self._heading_from_ego is not None:
             object_state['heading_from_ego'] = self._heading_from_ego
-        if self.quaternion is not None:
+        if self._quaternion is not None:
             object_state['quaternion'] = {
-                'x': self.quaternion[0],
-                'y': self.quaternion[1],
-                'z': self.quaternion[2],
-                'w': self.quaternion[3]
+                'x': self._quaternion[0],
+                'y': self._quaternion[1],
+                'z': self._quaternion[2],
+                'w': self._quaternion[3]
             }
         if self._pvb_attributes is not {}:
             object_state['pvb_attributes'] = json.dumps(self._pvb_attributes)
@@ -397,8 +451,8 @@ class ObjectState(BaseElement):
         """
         :res 3D bbox: [x, y, z, l, w, h, 0, 0, heading]
         """
-        bbox = [self._position_from_ego['x'], self._position_from_ego['y'], self._position_from_ego['z'],
-                self._shape[0], self._shape[1], self._shape[2],
+        bbox = [*self._position_from_ego,
+                *self._shape,
                 0, 0, self._heading_from_ego]
         return bbox
 
@@ -453,11 +507,22 @@ class Track(BaseElement):
             track['vehicle_door_status'] = self._vehicle_door_statu
         return track
 
+    def get_object_status_by_timestamp(self, timestamp):
+        return self._object_states_by_frame.get(timestamp, None)
+
+    @property
+    def id(self) -> int:
+        return self._object_id
+
+    @property
+    def timestamps(self) -> typing.List[float]:
+        return sorted(list(self._object_states_by_frame.keys()))
+
 
 class Scenario(BaseElement):
 
     def __init__(self):
-        self._tracks = {}
+        self._tracks: typing.Dict[float, Track] = {}
         self._sdc_track_index = -1
 
     @staticmethod
@@ -479,8 +544,44 @@ class Scenario(BaseElement):
         return scenario
 
     def get_tracks_by_time(self, timestamp) -> typing.Dict[float, ObjectState]:
-        return {track._object_id: track._object_states_by_frame[timestamp] for track in self._tracks.values()
-                if timestamp in track._object_states_by_frame}
+        return {track.id: track.get_object_status_by_timestamp(timestamp) for track in self._tracks.values()
+                if timestamp in track.timestamps}
+
+    @property
+    def sdc_track_index(self) -> int:
+        return self._sdc_track_index
+
+
+class IntrCalibration(BaseElement):
+
+    def __init__(self):
+        self._dist_intr: np.ndarray = np.eye(3)
+        self._dist_coeffs: np.ndarray = np.array([])
+        self._undist_intr: np.ndarray = np.eye(3)
+
+    @staticmethod
+    def from_sensetime_calib(raw_data) -> 'IntrCalibration':
+        calib = IntrCalibration()
+        calib_data = list(raw_data)[0]['param']
+        if 'cam_K' in calib_data:
+            calib._dist_intr = np.array(calib_data['cam_K']['data'])
+        if 'cam_dist' in calib_data:
+            calib._dist_coeffs = np.array(calib_data['cam_dist']['data'])
+        if 'cam_K_new' in calib_data:
+            calib._undist_intr = np.array(calib_data['cam_K_new']['data'])
+        return calib
+
+    @property
+    def dist_intr(self) -> np.ndarray:
+        return self._dist_intr
+
+    @property
+    def dist_coeffs(self) -> np.ndarray:
+        return self._dist_coeffs
+
+    @property
+    def undist_intr(self) -> np.ndarray:
+        return self._undist_intr
 
 
 if __name__ == '__main__':

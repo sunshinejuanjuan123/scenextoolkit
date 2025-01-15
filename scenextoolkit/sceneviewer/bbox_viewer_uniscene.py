@@ -14,13 +14,11 @@ import cv2
 import json
 import numpy as np
 import open3d as o3d
-
-from scipy.spatial.transform import Rotation as R
-
 import matplotlib as mpl
 import matplotlib.cm as cm
 
 from enum import Enum, unique
+from scipy.spatial.transform import Rotation as R
 
 from scenextoolkit.scenequery.elements import Camera as CameraObj
 from scenextoolkit.scenequery.elements import Lidar as LidarObj
@@ -29,90 +27,6 @@ from scenextoolkit.scenequery.elements import Track as TrackObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
 from scenextoolkit.scenequery.elements import Cameras as CamerasObj
 from scenextoolkit.scenequery.elements import SensorFrames as ImagesObj
-
-
-@unique
-class AvailableSource(Enum):
-    PVBGT = "PVBGT"
-    NUSCENES = "NUSCENES"
-
-
-class Actor:
-    def __init__(self, obj) -> None:
-
-        self._init_from_uniscene(obj)
-
-        self.rotation_matrix: np.ndarray = rotation_matrix_from_euler(self.roll, self.pitch, self.yaw)
-
-        # 计算 3D 边界框的8个顶点
-        self.corner_points: np.ndarray = get_bbox_corners(self.dx, self.dy, self.dz)
-
-    def _init_from_uniscene(self, obj: ObjectStateObj):
-        self.x, self.y, self.z = obj._position_from_ego['x'], obj._position_from_ego['y'], obj._position_from_ego['z']
-        self.dx, self.dy, self.dz = obj._shape
-        self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
-
-
-def rotation_matrix_from_euler(roll, pitch, yaw, radian: bool = True):
-    """
-    通过 roll, pitch, yaw 角度计算旋转矩阵
-    :param roll: 绕 X 轴的旋转角度 (Roll)
-    :param pitch: 绕 Y 轴的旋转角度 (Pitch)
-    :param yaw: 绕 Z 轴的旋转角度 (Yaw)
-    :return: 3x3 旋转矩阵
-    """
-
-    if not radian:
-        roll = np.radians(roll)
-        pitch = np.radians(pitch)
-        yaw = np.radians(yaw)
-
-    # 绕 X 轴 (Roll)
-    R_x = np.array([
-        [1, 0, 0],
-        [0, np.cos(roll), -np.sin(roll)],
-        [0, np.sin(roll), np.cos(roll)]
-    ])
-
-    # 绕 Y 轴 (Pitch)
-    R_y = np.array([
-        [np.cos(pitch), 0, np.sin(pitch)],
-        [0, 1, 0],
-        [-np.sin(pitch), 0, np.cos(pitch)]
-    ])
-
-    # 绕 Z 轴 (Yaw)
-    R_z = np.array([
-        [np.cos(yaw), -np.sin(yaw), 0],
-        [np.sin(yaw), np.cos(yaw), 0],
-        [0, 0, 1]
-    ])
-
-    # 最终旋转矩阵：先绕 Z 轴旋转，再绕 Y 轴旋转，最后绕 X 轴旋转
-    R = np.dot(R_z, np.dot(R_y, R_x))
-    return R
-
-
-def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
-    """ 计算8个定点，对应关系
-    ```py
-    zip(
-        [0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7],
-        [1, 2, 3, 0, 4, 5, 6, 7, 5, 6, 7, 4]
-    )
-    ```
-    """
-    corners = np.array([
-        [-dx / 2, -dy / 2, -dz / 2],
-        [dx / 2, -dy / 2, -dz / 2],
-        [dx / 2, dy / 2, -dz / 2],
-        [-dx / 2, dy / 2, -dz / 2],
-        [-dx / 2, -dy / 2, dz / 2],
-        [dx / 2, -dy / 2, dz / 2],
-        [dx / 2, dy / 2, dz / 2],
-        [-dx / 2, dy / 2, dz / 2],
-    ])
-    return corners
 
 
 def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np.ndarray, pcd=False) -> np.ndarray:
@@ -147,18 +61,18 @@ def is_within_image(points_2d, image_width, image_height):
 def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder):
 
     # ========== CAMERA ==========
-    camera = cameras._cameras[camera_name]
+    camera = cameras.get_camera_by_name(camera_name)
 
     # 加载图像
-    image_name = images.get_image_by_id_and_timestamp(camera._camera_id, timestamp)
+    image_name = images.get_image_by_id_and_timestamp(camera.id, timestamp)
     image = cv2.imread(os.path.join(data_folder, image_name))
     image_height, image_width = image.shape[:2]
 
     bounding_lines = []
 
-    pcd_file = os.path.join(data_folder, images._lidars_by_timestamp[timestamp])
+    pcd_file = os.path.join(data_folder, images.get_lidar_by_timestamp(timestamp))
     pcd = o3d.io.read_point_cloud(pcd_file)
-    pcd2d, indicate1 = project_to_image(np.array(pcd.points), camera._intrinsic_matrix,
+    pcd2d, indicate1 = project_to_image(np.array(pcd.points), camera.intrinsic_matrix,
                                         np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()), pcd=True)
     indicate2 = ((0 <= pcd2d[:, 0]) & (pcd2d[:, 0] < image_width) &
                  (0 <= pcd2d[:, 1]) & (pcd2d[:, 1] < image_height))
@@ -176,7 +90,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     # 遍历每个对象并绘制边界框
     for obj_id, obj in scenario.get_tracks_by_time(timestamp).items():
 
-        actor = Actor(obj)
+        actor = obj.get_viewer_actor()
 
         center_ego = np.array([actor.x, actor.y, actor.z])  # 世界坐标中心点
 
@@ -184,7 +98,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
         rotated_corners = (actor.rotation_matrix @ actor.corner_points.T).T + center_ego  # 旋转并平移到中心点
 
         # 将顶点投影到图像平面
-        points_2d, _ = project_to_image(rotated_corners, camera._intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
+        points_2d, _ = project_to_image(rotated_corners, camera.intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
 
         if points_2d is None:
             continue
@@ -228,7 +142,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
     start = True
     scenario = ScenarioObj.from_proto_info(datas)
-    cameras = CamerasObj.from_proto_info(datas)
+    cameras = CamerasObj.from_proto_info(datas['cameras'])
     images = ImagesObj.from_proto_info(datas['sensor_frames'])
 
     for timestamp in datas["timestamps_seconds"]:
@@ -248,38 +162,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
 
 if __name__ == '__main__':
-    # # ========== MODE 1: PVBGT ==========
-    # # 即 PVB 交付原始数据
-    # source = AvailableSource.PVBGT
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
-    # # 'center_camera_fov120', 'center_camera_fov30',
-    # # 'front_camera_fov195', 'left_camera_fov195',
-    # # 'left_front_camera', 'left_rear_camera',
-    # # 'rear_camera', 'rear_camera_fov195',
-    # # 'right_camera_fov195', 'right_front_camera',
-    # # 'right_rear_camera'
-    # camera_name = "center_camera_fov30"
-
-    # # ========== MODE 2: NUSCENES ==========
-    # # 当前指的是通过 uniad_nuscenes_converter 转出的数据
-    # # 数据地址
-    # # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
-    # source = AvailableSource.NUSCENES
-    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
-    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
-    # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
-    # data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
-
-    # # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
-    # # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
-    # camera_name = "CAM_FRONT"
-
-    # ========== MODE 3: UNISCENE ==========
-
-    data_path = '/data/pvbconverter_18/2024_07_07_13_28_35_j6eGtParser/plannerGt/unisceneproto.json'
-    camera_name = 'center_camera_fov30'
+    data_path = '/data/pvbconverter_18/2024_07_07_15_16_52_j6eGtParser/plannerGt/unisceneproto.json'
+    camera_name = 'center_camera_fov120'
     main(data_path, camera_name, index=None, interval=100)

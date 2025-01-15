@@ -156,35 +156,18 @@ def is_within_image(points_2d, image_width, image_height):
 def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder):
 
     # ========== CAMERA ==========
-    camera = cameras._cameras[camera_name]
+    camera = cameras.get_camera_by_name(camera_name)
 
     # 加载图像
-    image_name = images.get_image_by_id_and_timestamp(camera._camera_id, timestamp)
+    image_name = images.get_image_by_id_and_timestamp(camera.id, timestamp)
     image = cv2.imread(os.path.join(data_folder, image_name))
     image_height, image_width = image.shape[:2]
 
     bounding_lines = []
 
-    # pcd_file = os.path.join(data_folder, images._lidars_by_timestamp[timestamp])
-    # pcd = o3d.io.read_point_cloud(pcd_file)
-    # pcd2d, indicate1 = project_to_image(np.array(pcd.points), camera._intrinsic_matrix,
-    #                                     np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()), pcd=True)
-    # indicate2 = ((0 <= pcd2d[:, 0]) & (pcd2d[:, 0] < image_width) &
-    #              (0 <= pcd2d[:, 1]) & (pcd2d[:, 1] < image_height))
-    # pcd2d = pcd2d[indicate2]
-
-    # norm = mpl.colors.Normalize(vmin=0, vmax=100)
-    # cmap = cm.hot
-    # m = cm.ScalarMappable(norm=norm, cmap=cmap)
-    # distances = np.linalg.norm(np.array(pcd.points), axis=1)[indicate1][indicate2]
-
-    # pcd2d_color = m.to_rgba(distances)
-    # for point, color in zip(pcd2d, pcd2d_color):
-    #     cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=4)
-
     # 遍历每个对象并绘制边界框
     objs = scenario.get_tracks_by_time(timestamp)
-    ego_obj = objs[scenario._sdc_track_index]
+    ego_obj = objs[scenario.sdc_track_index]
     for obj in objs.values():
 
         actor = Actor(obj, ego_obj)
@@ -243,7 +226,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
     start = True
     scenario = ScenarioObj.from_proto_info(datas)
-    cameras = CamerasObj.from_proto_info(datas, ue=True)
+    cameras = CamerasObj.from_proto_info(datas['cameras'], ue=True)
     images = ImagesObj.from_proto_info(datas['sensor_frames'])
 
     for timestamp in datas["timestamps_seconds"]:

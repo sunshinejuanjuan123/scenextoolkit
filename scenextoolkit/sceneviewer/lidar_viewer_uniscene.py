@@ -3,7 +3,7 @@
 """
 @Author: lihan1@senseauto.com
 @Date: 2024-12-19 17:29:00
-@Desc: 
+@Desc:
 
 notice: 暂时只支持 nuscenes 的数据格式，后续以模式方式支持pvbGt。
 
@@ -251,7 +251,7 @@ def get_data(data_path: str):
 
     for timestamp in datas["timestamps_seconds"]:
 
-        pcd_files.append(os.path.join(data_folder, sensor_data._lidars_by_timestamp[timestamp]))
+        pcd_files.append(os.path.join(data_folder, sensor_data.get_lidar_by_timestamp(timestamp)))
         objects_sequence.append([obj.get_bbox() for obj in scenario.get_tracks_by_time(timestamp).values()])
 
     return pcd_files, objects_sequence

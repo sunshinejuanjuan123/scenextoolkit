@@ -31,91 +31,6 @@ from scenextoolkit.scenequery.elements import Cameras as CamerasObj
 from scenextoolkit.scenequery.elements import SensorFrames as ImagesObj
 
 
-@unique
-class AvailableSource(Enum):
-    PVBGT = "PVBGT"
-    NUSCENES = "NUSCENES"
-
-
-class Actor:
-    def __init__(self, obj) -> None:
-
-        self._init_from_uniscene(obj)
-
-        self.rotation_matrix: np.ndarray = R.from_euler('z', self.yaw).as_matrix()
-
-        # 计算 3D 边界框的8个顶点
-        self.corner_points: np.ndarray = get_bbox_corners(self.dx, self.dy, self.dz)
-
-    def _init_from_uniscene(self, obj: ObjectStateObj):
-        self.x, self.y, self.z = obj._position_from_ego['x'], obj._position_from_ego['y'], obj._position_from_ego['z']
-        self.dx, self.dy, self.dz = obj._shape
-        self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
-
-
-def rotation_matrix_from_euler(roll, pitch, yaw, radian: bool = True):
-    """
-    通过 roll, pitch, yaw 角度计算旋转矩阵
-    :param roll: 绕 X 轴的旋转角度 (Roll)
-    :param pitch: 绕 Y 轴的旋转角度 (Pitch)
-    :param yaw: 绕 Z 轴的旋转角度 (Yaw)
-    :return: 3x3 旋转矩阵
-    """
-
-    if not radian:
-        roll = np.radians(roll)
-        pitch = np.radians(pitch)
-        yaw = np.radians(yaw)
-
-    # 绕 X 轴 (Roll)
-    R_x = np.array([
-        [1, 0, 0],
-        [0, np.cos(roll), -np.sin(roll)],
-        [0, np.sin(roll), np.cos(roll)]
-    ])
-
-    # 绕 Y 轴 (Pitch)
-    R_y = np.array([
-        [np.cos(pitch), 0, np.sin(pitch)],
-        [0, 1, 0],
-        [-np.sin(pitch), 0, np.cos(pitch)]
-    ])
-
-    # 绕 Z 轴 (Yaw)
-    R_z = np.array([
-        [np.cos(yaw), -np.sin(yaw), 0],
-        [np.sin(yaw), np.cos(yaw), 0],
-        [0, 0, 1]
-    ])
-
-    # 最终旋转矩阵：先绕 Z 轴旋转，再绕 Y 轴旋转，最后绕 X 轴旋转
-    R = np.dot(R_z, np.dot(R_y, R_x))
-    return R
-
-
-def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
-    """ 计算8个定点，对应关系
-    ```py
-    zip(
-        [0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7],
-        [1, 2, 3, 0, 4, 5, 6, 7, 5, 6, 7, 4]
-    )
-    ```
-    """
-    corners = np.array([
-        [-dx / 2, -dy / 2, -dz / 2],
-        [dx / 2, -dy / 2, -dz / 2],
-        [dx / 2, dy / 2, -dz / 2],
-        [-dx / 2, dy / 2, -dz / 2],
-        [-dx / 2, -dy / 2, dz / 2],
-        [dx / 2, -dy / 2, dz / 2],
-        [dx / 2, dy / 2, dz / 2],
-        [-dx / 2, dy / 2, dz / 2],
-    ])
-    corners *= 1.5
-    return corners
-
-
 def project_to_image(points_3d: np.ndarray, intrinsic: np.ndarray, extrinsic: np.ndarray, pcd=False) -> np.ndarray:
     """ 投影3D点到2D图像 """
     points_3d_h = np.hstack((points_3d, np.ones((points_3d.shape[0], 1))))  # 转换为齐次坐标
@@ -151,9 +66,9 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
 
     for camera_name in camera_names:
         print(f"Processing {camera_name}...")
-        camera = cameras._cameras[camera_name]
+        camera = cameras.get_camera_by_name(camera_name)
         # 加载图像
-        image_name = images.get_image_by_id_and_timestamp(camera._camera_id, timestamp)
+        image_name = images.get_image_by_id_and_timestamp(camera.id, timestamp)
         image = cv2.imread(os.path.join(data_folder, image_name))
         image_height, image_width = image.shape[:2]
 
@@ -161,7 +76,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
         objs = scenario.get_tracks_by_time(timestamp)
         for obj_id, obj in objs.items():
 
-            actor = Actor(obj)
+            actor = obj.get_viewer_actor()
 
             center_ego = np.array([actor.x, actor.y, actor.z])  # 世界坐标中心点
 
@@ -169,7 +84,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
             rotated_corners = (actor.rotation_matrix @ actor.corner_points.T).T + center_ego  # 旋转并平移到中心点
 
             # 将顶点投影到图像平面
-            points_2d, _ = project_to_image(rotated_corners, camera._intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
+            points_2d, _ = project_to_image(rotated_corners, camera.intrinsic_matrix, np.linalg.inv(camera.get_camera_coordinate_extrinsic_camera_to_ego()))
 
             if points_2d is None:
                 continue
@@ -199,7 +114,7 @@ def main(data_path: str, camera_names: list[str], index: int = None, interval: i
         datas = json.load(f)
 
     scenario = ScenarioObj.from_proto_info(datas)
-    cameras = CamerasObj.from_proto_info(datas)
+    cameras = CamerasObj.from_proto_info(datas['cameras'])
     images = ImagesObj.from_proto_info(datas['sensor_frames'])
 
     for timestamp in datas["timestamps_seconds"]:

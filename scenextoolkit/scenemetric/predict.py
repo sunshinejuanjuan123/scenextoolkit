@@ -14,6 +14,8 @@ from tqdm import tqdm
 from ultralytics import YOLO
 import pandas as pd
 
+import matplotlib.pyplot as plt
+
 from scenextoolkit.scenemetric.model import TwinLiteNet
 from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
 from scenextoolkit.sceneviewer.bbox_viewer import MapGt
@@ -123,7 +125,7 @@ class Evaluator2D:
         with open(self.data_path) as f:
             self.datas = json.load(f)
         self.scenario = ScenarioObj.from_proto_info(self.datas)
-        self.cameras = CamerasObj.from_proto_info(self.datas)
+        self.cameras = CamerasObj.from_proto_info(self.datas['cameras'])
         self.images = ImagesObj.from_proto_info(self.datas['sensor_frames'])
         if os.path.exists(os.path.join(self.data_folder, "pilotGtParser/clip_hdmap.json")):
             if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
@@ -146,11 +148,21 @@ class Evaluator2D:
         timestamps = sorted(self.datas["timestamps_seconds"])
         for index, timestamp in tqdm(enumerate(timestamps), total=len(timestamps), desc="Eval 2D: "):
             self.metric[timestamp] = {}
-            for cam_obj in self.cameras._cameras.values():
-                if "fov195" in cam_obj._camera_name:
+            for cam_obj in self.cameras.get_cameras():
+                if "fov195" in cam_obj.name:
                     continue
-                self.metric[timestamp][cam_obj._camera_name] = {}
-                self.process_one_frame(timestamp, index, cam_obj, self.metric[timestamp][cam_obj._camera_name])
+                self.metric[timestamp][cam_obj.name] = {}
+                self.process_one_frame(timestamp, index, cam_obj, self.metric[timestamp][cam_obj.name])
+
+            # plt.gca().clear()
+            # drivable_areas = self.mapgt.get_current_submap(index)[1]
+            # for lane in drivable_areas:
+            #     lane = np.array(lane)
+            #     plt.plot(lane[:, 0], lane[:, 1])
+            # os.makedirs(os.path.join(self.result_folder, 'map'), exist_ok=True)
+            # save_path = os.path.join(self.result_folder, 'map', f"{timestamp}.jpg")
+            # plt.savefig(save_path)
+
         self.dump_metric()
 
     def dump_metric(self):
@@ -210,7 +222,7 @@ class Evaluator2D:
         else:
             lane_lines, drivable_areas = [], []
         image_path = os.path.join(self.data_folder,
-                                  self.images.get_image_by_id_and_timestamp(cam_obj._camera_id, timestamp))
+                                  self.images.get_image_by_id_and_timestamp(cam_obj.id, timestamp))
         image = cv2.imread(image_path)
 
         overlay, pred_drivable, pred_laneline = self.pred_TLNN(cv2.resize(image, TLNN_RESOLUTION))
@@ -230,9 +242,8 @@ class Evaluator2D:
             metric["iou_laneline"] += 1000
 
         img = cv2.addWeighted(overlay, OVERLAY_ALPHA, img, 1 - OVERLAY_ALPHA, 0)
-
-        os.makedirs(os.path.join(self.result_folder, cam_obj._camera_name), exist_ok=True)
-        save_path = os.path.join(self.result_folder, cam_obj._camera_name, os.path.basename(image_path))
+        os.makedirs(os.path.join(self.result_folder, cam_obj.name), exist_ok=True)
+        save_path = os.path.join(self.result_folder, cam_obj.name, os.path.basename(image_path))
 
         cv2.imwrite(save_path, img)
 
@@ -306,7 +317,7 @@ class Evaluator2D:
 
         # 绘图
         overlay = plot_img.copy()
-        overlay[gt_drivable == 255] = (0, 255, 0)
+        overlay[gt_drivable == 255] = (0, 255, 255)
 
         cv2.addWeighted(overlay, OVERLAY_ALPHA, plot_img, 1 - OVERLAY_ALPHA, 0, plot_img)
 
@@ -342,7 +353,7 @@ class Evaluator2D:
             # 对所有点进行裁剪，超出边界的点限制到图像边界上
             (start_, end_) = self.clip_point_to_image(start_, image.shape[1], image.shape[0]), \
                 self.clip_point_to_image(end_, image.shape[1], image.shape[0])
-            cv2.line(gt_laneline, start_, end_, (255), 10)
+            cv2.line(gt_laneline, start_, end_, (255), 15)
 
         gt_laneline = cv2.resize(gt_laneline, TLNN_RESOLUTION)
 
@@ -352,7 +363,7 @@ class Evaluator2D:
 
         # 绘图
         overlay = plot_img.copy()
-        overlay[gt_laneline == 255] = (255, 255, 255)
+        overlay[gt_laneline == 255] = (0, 0, 0)
 
         cv2.addWeighted(overlay, OVERLAY_ALPHA, plot_img, 1 - OVERLAY_ALPHA, 0, plot_img)
 
@@ -366,7 +377,7 @@ class Evaluator2D:
         objs = self.scenario.get_tracks_by_time(timestamp)
 
         gt_bbox_img = np.zeros(image.shape[:2], dtype=np.uint8)
-        for obj_id, obj in objs.items():
+        for obj in objs.values():
             actor = obj.get_viewer_actor()
             center_ego = np.array([actor.x, actor.y, actor.z])  # 世界坐标中心点
 
@@ -407,7 +418,7 @@ class Evaluator2D:
 
         # 绘图
         overlay = plot_img.copy()
-        overlay[gt_bbox_img == 255] = (0, 0, 0)
+        overlay[gt_bbox_img == 255] = (255, 255, 255)
 
         cv2.addWeighted(overlay, OVERLAY_ALPHA, plot_img, 1 - OVERLAY_ALPHA, 0, plot_img)
 
@@ -421,7 +432,7 @@ class Evaluator2D:
     def project_to_image(points_3d: np.ndarray, cam_obj: CameraObj) -> np.ndarray:
         """ 投影3D点到2D图像 """
 
-        intrinsic = cam_obj._intrinsic_matrix
+        intrinsic = cam_obj.intrinsic_matrix
         extrinsic = np.linalg.inv(cam_obj.get_camera_coordinate_extrinsic_camera_to_ego())
 
         points_3d_h = np.hstack((points_3d, np.ones((points_3d.shape[0], 1))))  # 转换为齐次坐标
