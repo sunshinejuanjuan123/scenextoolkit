@@ -20,6 +20,21 @@ Table of Contents
     * [1 安装方式](#1-安装方式)
     * [2 快速测试](#2-快速测试)
 * [Tutorial](#tutorial)
+    * [2.1 SceneConverter](#21-sceneconverter)
+        * [PapGt2Uniscene](#papgt2uniscene)
+        * [Uniscenes2Detr3D](#uniscenes2detr3d)
+        * [PvbGt2UniAD](#pvbgt2uniad)
+    * [2.2 SceneViewer](#22-sceneviewer)
+        * [PAP::pvbGt::PnC](#pappvbgtpnc)
+        * [PAP::pvbGt::Camera](#pappvbgtcamera)
+        * [PAP::pvbGt::Lidar](#pappvbgtlidar)
+        * [UniScene-OpenX](#uniscene-openx)
+    * [2.3 SceneMetric](#23-scenemetric)
+        * [2D Metric](#2d-metric)
+        * [3D Metric](#3d-metric)
+        * [3dgs-tensorboard](#3dgs-tensorboard)
+        * [FID](#fid)
+        * [Report](#report)
 
 * [FAQ](#faq)
 
@@ -28,7 +43,9 @@ Table of Contents
 
 ## 1 主要功能
 
-本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换等功能。
+本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换、传输、可视化、评测等功能。
+
+uniscnene数据格式及目录结构可参考[ones](https://ones.ainewera.com/wiki/#/team/Ttz6FJha/space/6rBBpiuE/page/NgYMmLed)。
 
 # Quick Start
 
@@ -60,7 +77,7 @@ pytest
 ### PapGt2Uniscene
 
 <span style="color:red;">[DONE]</span> 将delivery的pvb数据转化为uniscenes数据。
--i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。
+-i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。其中转换、上传可单独使用，作用于目标路径。
 
 NOTE:
 ```bash
@@ -68,7 +85,7 @@ NOTE:
 sudo senseauto-pkm map_sync
 ```
 
-可以使用Logxtoolkit -d 命令来可视化e2e_data.json文件。
+可以使用Logxtoolkit -d 命令来可视化uniscene_proto.json文件。
 
 ```bash
  python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/
@@ -79,8 +96,9 @@ sudo senseauto-pkm map_sync
 
 ### Uniscenes2Detr3D
 <span style="color:red;">[DONE]</span> 车端评测数据
+具体使用方法可参考[SceneMetric-3d Metric](#3d-metric)部分。
 
-### PapGt2UniAD
+### PvbGt2UniAD
 <span style="color:red;">[DONE]</span>
 
 ### Uniscenes2UniAD
@@ -116,13 +134,57 @@ sudo senseauto-pkm map_sync
 
 <img src="./doc/sceneviewer/pvbgtlidar.png" width=75%>
 
-#### UniScene
+#### UniScene-OpenX
 ```bash
  python -m scenextoolkit.sceneviewer.openx_viewer
 ```
 
 <img src="./doc/sceneviewer/openx.png" width=75%>
 
+### 2.3 SceneMetric
+使用2d及3d检测算法对uniscene格式的数据进行推理，并计算相应指标。
+
+#### 2D Metric
+使用YOLOv11检测2D bbox，使用TLNN检测车道线及可行驶区域，输出为csv文件及视频。
+```bash
+python -m scenextoolkit.scenemetric -i {scene_root} -r
+```
+
+#### 3D Metric
+使用车端Detr3d检测3D bbox，输出为csv文件及视频。
+```bash
+# 转换并上传评测数据
+python -m scenextoolkit.scenemetric -i {scene_root} -d -m -s private_cloud:s3://e2e-metric/unisceneGt/ue12_20 -u
+
+# 提交评测任务
+ssh spetr-docker bash -c '; cd /root/code/detr3d_kzl; source /usr/local/lib/miniconda3/bin/activate spider; sh run.sh projects/configs/infer_configs/infer_test.py'
+
+# 取回评测结果
+scp -r spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results {scene_root}/metric
+```
+
+#### 3dgs-tensorboard
+解析3dgs的tensorboard日志文件，输出为csv文件。
+```bash
+# 需替换脚本中的tensorboard日志文件路径
+python -m scenextoolkit.scenemetric.tensorboard_parser
+```
+
+#### FID
+计算原场景及生成重建场景之间的FID相似度，输出为csv文件。
+
+```bash
+# 需替换脚本中进行对比的src、dst场景目录
+python -m scenextoolkit.scenemetric.fidscore
+```
+
+#### Report
+将各子任务指标汇总为报告，输出为csv文件。
+
+```bash
+# 需替换脚本中的场景目录
+python -m scenextoolkit.scenemetric.report
+```
 
 
 
