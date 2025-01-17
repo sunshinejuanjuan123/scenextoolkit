@@ -168,7 +168,7 @@ def main():
         saveimage = NODE_CLASS_MAPPINGS["SaveImage"]()
 
         for vehicle_name in os.listdir(input_path):
-
+            print(f"running vehicle: {vehicle_name}")
             input_sub_path = os.path.join(input_path, vehicle_name)
 
             loadimagesfromdir_inspire_48 = loadimagesfromdir_inspire.load_images(
@@ -178,10 +178,17 @@ def main():
                 load_always=True,
             )
 
+            comfy3d_shuffle_images_from_batch_52 = (
+                comfy3d_shuffle_images_from_batch.shuffle(
+                    batch_size=20,
+                    reference_image=get_value_at_index(loadimagesfromdir_inspire_48, 0),
+                )
+            )
+
             image_make_square_60 = image_make_square.square(
                 padding_mode="constant",
                 constant_fill=0,
-                images=get_value_at_index(loadimagesfromdir_inspire_48, 0),
+                images=get_value_at_index(comfy3d_shuffle_images_from_batch_52, 0),
             )
 
             image_resize_61 = image_resize.image_rescale(
@@ -192,13 +199,6 @@ def main():
                 resize_width=1024,
                 resize_height=1024,
                 image=get_value_at_index(image_make_square_60, 0),
-            )
-
-            comfy3d_shuffle_images_from_batch_52 = (
-                comfy3d_shuffle_images_from_batch.shuffle(
-                    batch_size=20,
-                    reference_image=get_value_at_index(image_resize_61, 0),
-                )
             )
 
             image_rembg_remove_background_40 = (
@@ -212,7 +212,7 @@ def main():
                     alpha_matting_background_threshold=10,
                     alpha_matting_erode_size=10,
                     background_color="none",
-                    images=get_value_at_index(comfy3d_shuffle_images_from_batch_52, 0),
+                    images=get_value_at_index(image_resize_61, 0),
                 )
             )
 
@@ -232,33 +232,33 @@ def main():
                         comfy3d_load_trellis_structured_3d_latents_models_9, 0
                     ),
                     reference_image=get_value_at_index(
-                        comfy3d_shuffle_images_from_batch_52, 0
+                        image_resize_61, 0
                     ),
                     reference_mask=get_value_at_index(imagetomask_29, 0),
                 )
             )
 
-            # comfy3d_save_3d_mesh_12 = comfy3d_save_3d_mesh.save_mesh(
-            #     save_path="Test_TRELLIS/mesh_0.glb",
-            #     mesh=get_value_at_index(
-            #         comfy3d_trellis_structured_3d_latents_models_39, 0
-            #     ),
-            # )
+            comfy3d_save_3d_mesh_12 = comfy3d_save_3d_mesh.save_mesh(
+                save_path=os.path.join(output_path, os.path.basename(input_path), vehicle_name, f"vehicle_{vehicle_name}.glb"),
+                mesh=get_value_at_index(
+                    comfy3d_trellis_structured_3d_latents_models_39, 0
+                ),
+            )
 
             # comfy3d_preview_3dmesh_13 = comfy3d_preview_3dmesh.preview_mesh(
             #     mesh_file_path=get_value_at_index(comfy3d_save_3d_mesh_12, 0)
             # )
 
-            masktoimage_26 = masktoimage.mask_to_image(
-                mask=get_value_at_index(imagetomask_29, 0)
-            )
+            # masktoimage_26 = masktoimage.mask_to_image(
+            #     mask=get_value_at_index(imagetomask_29, 0)
+            # )
 
-            comfy3d_save_3dgs_54 = comfy3d_save_3dgs.save_gs(
-                save_path=os.path.join(output_path, os.path.basename(input_path), vehicle_name, f"vehicle_{vehicle_name}.ply"),
-                gs_ply=get_value_at_index(
-                    comfy3d_trellis_structured_3d_latents_models_39, 1
-                ),
-            )
+            # comfy3d_save_3dgs_54 = comfy3d_save_3dgs.save_gs(
+            #     save_path=os.path.join(output_path, os.path.basename(input_path), vehicle_name, f"vehicle_{vehicle_name}.ply"),
+            #     gs_ply=get_value_at_index(
+            #         comfy3d_trellis_structured_3d_latents_models_39, 1
+            #     ),
+            # )
 
             # comfy3d_preview_3dgs_55 = comfy3d_preview_3dgs.preview_gs(
             #     gs_file_path=get_value_at_index(comfy3d_save_3dgs_54, 0)
