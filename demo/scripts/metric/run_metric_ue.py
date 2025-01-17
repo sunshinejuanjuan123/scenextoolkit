@@ -25,4 +25,6 @@ for scene_dir in os.listdir(root):
                         sh run.sh projects/configs/infer_configs/infer_test.py'""")
 
         os.system(f"""scp -r spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results \
-                        {scene_root}""")
+                        {os.path.join(scene_root, 'metric')}""")
+
+        os.system(f"""python -m scenextoolkit.scenemetric -i {scene_root} -r""")
