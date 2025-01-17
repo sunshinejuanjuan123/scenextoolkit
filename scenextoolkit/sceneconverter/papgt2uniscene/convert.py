@@ -115,7 +115,6 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
     """提取每一帧的传感器数据"""
     sensor_frame = {}
     sensor_frame["frame_id"] = sensor_frame_id
-    sensor_frame_id += 1
     sensor_frame["timestamp"] = timestamp_uni
     sensor_frame["camera_data"] = []
     for cam in frame_data["sensors"]["cameras"].keys():
@@ -228,7 +227,7 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 ##############################################
 
 @exception_handler
-def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(-201, -1)):
     """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
     parser_path = os.path.join(root_path, "pilotGtParser")
     pvb_path = os.path.join(root_path, "pvbGt")
@@ -321,6 +320,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         data_dict["timestamps_seconds"].append(timestamp_uni)
 
         papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni)
+        sensor_frame_id += 1
         papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t)
 
     data_dict["cameras"] = list(data_dict["cameras"].values())
