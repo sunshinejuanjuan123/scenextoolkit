@@ -74,14 +74,14 @@ def extract_matrix_from_proto_cam_ue(cam):
 
     extrinsic_matrix = np.identity(4)
     extrinsic_matrix[:3, :3] = R.from_quat([quat["x"], quat["y"], quat["z"], quat["w"]]).as_matrix()
-    extrinsic_matrix[:3, 3] = [tran["x"], tran["y"], tran["z"] / 2]
+    extrinsic_matrix[:3, 3] = [tran["x"], tran["y"], tran["z"]]
     extrinsic_matrix[:3, :3] = np.matmul(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]), extrinsic_matrix[:3, :3])
 
     euler = R.from_matrix(extrinsic_matrix[:3, :3]).as_euler("xyz")
     euler = [-euler[0], euler[1], -euler[2]]
     extrinsic_matrix[:3, :3] = R.from_euler("xyz", euler).as_matrix()
 
-    print(np.array(euler)/np.pi*180)
+    print(np.array(euler) / np.pi * 180)
     print([tran["x"], -tran["y"], tran["z"]])
     print(R.from_matrix(extrinsic_matrix[:3, :3]).as_quat())
 
