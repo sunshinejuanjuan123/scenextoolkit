@@ -343,6 +343,13 @@ class SensorFrames(BaseElement):
     def get_lidar_by_timestamp(self, timestamp):
         return self._lidars_by_timestamp[timestamp]
 
+    def get_frame_id_by_timestamp(self, timestamp):
+        return self._frame_ids_by_timestamp[timestamp]
+
+    @property
+    def timestamps(self) -> typing.List[float]:
+        return sorted(list(self._frame_ids_by_timestamp.keys()))
+
 
 class ObjectState(BaseElement):
 
@@ -396,6 +403,7 @@ class ObjectState(BaseElement):
         self._heading_from_ego: float = None
         self._pvb_attributes: typing.Dict = {}
         self._quaternion: typing.List[float] = [0, 0, 0, 1]
+        self.parent: Track = None
 
     @staticmethod
     def from_proto_info(proto_info: typing.Dict) -> 'ObjectState':
@@ -483,6 +491,7 @@ class Track(BaseElement):
         track._object_type = proto_info['object_type']
         for object_state in proto_info['object_states']:
             track._object_states_by_frame[object_state['timestamp']] = ObjectState.from_proto_info(object_state)
+            track._object_states_by_frame[object_state['timestamp']].parent = track
         track._agent_quality = proto_info['agent_quality'] if 'agent_quality' in proto_info else None
         track._destination = proto_info['destination'] if 'destination' in proto_info else None
         track._roads_on_route = proto_info['roads_on_route'] if 'roads_on_route' in proto_info else None
