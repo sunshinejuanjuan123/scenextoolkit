@@ -1,7 +1,7 @@
 <div align="center">
     <img src="./doc/header.png" width=10%>
     <h4>自动驾驶端到端仿真场景库工具集</h4>
-    <img src="https://img.shields.io/static/v1?label=version&message=0.1.0&color=green">
+    <img src="https://img.shields.io/static/v1?label=version&message=1.0.0&color=green">
     <h3>
         <a href="#quick-start">快速开始</a>
         <span> | </span>
@@ -20,19 +20,19 @@ Table of Contents
     * [1 安装方式](#1-安装方式)
     * [2 快速测试](#2-快速测试)
 * [Tutorial](#tutorial)
-    * [2.1 SceneConverter](#21-sceneconverter)
-        * [PapGt2Uniscene](#papgt2uniscene)
-        * [Uniscenes2Detr3D](#uniscenes2detr3d)
-        * [PvbGt2UniAD](#pvbgt2uniad)
-    * [2.2 SceneViewer](#22-sceneviewer)
+    * [2.1 SceneViewer](#21-sceneviewer)
         * [PAP::pvbGt::PnC](#pappvbgtpnc)
         * [PAP::pvbGt::Camera](#pappvbgtcamera)
         * [PAP::pvbGt::Lidar](#pappvbgtlidar)
         * [UniScene-OpenX](#uniscene-openx)
+    * [2.2 SceneConverter](#22-sceneconverter)
+        * [PapGt2Uniscene](#papgt2uniscene)
+        * [Uniscenes2Detr3D](#uniscenes2detr3d)
+        * [PvbGt2UniAD](#pvbgt2uniad)
     * [2.3 SceneMetric](#23-scenemetric)
         * [2D Metric](#2d-metric)
         * [3D Metric](#3d-metric)
-        * [3dgs-tensorboard](#3dgs-tensorboard)
+        * [3DGS-TensorBoard](#3dgs-tensorboard)
         * [FID](#fid)
         * [Report](#report)
 
@@ -41,11 +41,26 @@ Table of Contents
 
 # SceneXToolkit
 
+
+本项目为端到端仿真场景库工具箱，旨在提供通用的 E2E 数据校验、修正、转换、传输、可视化、评测等功能。
+
+项目的基础协议 `UniScnene` 数据格式及目录结构可参考[ONES](https://ones.ainewera.com/wiki/#/team/Ttz6FJha/space/6rBBpiuE/page/NgYMmLed)。
+
+> Author:
+>
+> lihan1@senseauto.com
+> 
+> zhangjiahao1@senseauto.com
+> 
+
 ## 1 主要功能
 
-本项目为端到端仿真场景库工具箱，旨在提供通用的E2E数据校验、修正、转换、传输、可视化、评测等功能。
-
-uniscnene数据格式及目录结构可参考[ones](https://ones.ainewera.com/wiki/#/team/Ttz6FJha/space/6rBBpiuE/page/NgYMmLed)。
+* **SceneViewer**: 端到端数据可视化模块，提供 `UniScene`, `pvbGt`, `nuscenes` 等数据集的规控数据、摄像头数据、雷达数据等的动静态可视化。
+* **SceneConverter**: 端到端数据协议转换模块，以 `UniScene` 为中心提供多种数据协议的转换。
+* **SceneMetric**: 端到端数据质量评测模块，提供 `2D`, `3D` 等维度的数据质量评测。
+* **SceneQuery**: 端到端数据质量解析模块，提供统一的解析、查询、转换接口。
+* **ScenarioConverter**: `simOpenx::OpenScenario` 协议转换模块，后续拆分。
+* **LogcaseChecker**: `simOpenx` Case 合法性检查模块，后续拆分。
 
 # Quick Start
 
@@ -73,7 +88,38 @@ pip3 install .
 pytest
 ```
 
-## 2.1 SceneConverter
+
+### 2.1 SceneViewer
+使用可视化工具查看数据状态，支持对papgt原始数据和openx数据进行可视化，路径均指定到数据根目录。
+
+#### PAP::pvbGt::PnC
+```bash
+ python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
+```
+<img src="./doc/sceneviewer/pvbgtpnc.png" width=75%>
+
+#### PAP::pvbGt::Camera
+```bash
+ python -m scenextoolkit.viewer.bbox_viewer
+```
+<img src="./doc/sceneviewer/pvbgtcamera.png" width=75%>
+
+#### PAP::pvbGt::Lidar
+```bash
+ python -m scenextoolkit.viewer.lidar_viewer
+```
+
+<img src="./doc/sceneviewer/pvbgtlidar.png" width=75%>
+
+#### UniScene-OpenX
+```bash
+ python -m scenextoolkit.sceneviewer.openx_viewer
+```
+
+<img src="./doc/sceneviewer/openx.png" width=75%>
+
+
+## 2.2 SceneConverter
 ### PapGt2Uniscene
 
 <span style="color:red;">[DONE]</span> 将delivery的pvb数据转化为uniscenes数据。
@@ -111,36 +157,6 @@ sudo senseauto-pkm map_sync
 <span style="color:blue;">[TBD]</span>
 
 
-
-### 2.2 SceneViewer
-使用可视化工具查看数据状态，支持对papgt原始数据和openx数据进行可视化，路径均指定到数据根目录。
-
-#### PAP::pvbGt::PnC
-```bash
- python -m scenextoolkit.viewer.scene_viewer '/data/pvbconverter_all/2024_09_09_13_05_01_pilotGtParser'
-```
-<img src="./doc/sceneviewer/pvbgtpnc.png" width=75%>
-
-#### PAP::pvbGt::Camera
-```bash
- python -m scenextoolkit.viewer.bbox_viewer
-```
-<img src="./doc/sceneviewer/pvbgtcamera.png" width=75%>
-
-#### PAP::pvbGt::Lidar
-```bash
- python -m scenextoolkit.viewer.lidar_viewer
-```
-
-<img src="./doc/sceneviewer/pvbgtlidar.png" width=75%>
-
-#### UniScene-OpenX
-```bash
- python -m scenextoolkit.sceneviewer.openx_viewer
-```
-
-<img src="./doc/sceneviewer/openx.png" width=75%>
-
 ### 2.3 SceneMetric
 使用2d及3d检测算法对uniscene格式的数据进行推理，并计算相应指标。
 
@@ -163,7 +179,7 @@ ssh spetr-docker bash -c '; cd /root/code/detr3d_kzl; source /usr/local/lib/mini
 scp -r spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results {scene_root}/metric
 ```
 
-#### 3dgs-tensorboard
+#### 3DGS-TensorBoard
 解析3dgs的tensorboard日志文件，输出为csv文件。
 ```bash
 # 需替换脚本中的tensorboard日志文件路径
@@ -186,11 +202,9 @@ python -m scenextoolkit.scenemetric.fidscore
 python -m scenextoolkit.scenemetric.report
 ```
 
-
-
 # FAQ
 
+## 环境配置
 
-```
-TODO
-```
+### Q: `torch` 等是否依赖特定版本？
+- 暂无特殊依赖，根据系统实际环境安装。
