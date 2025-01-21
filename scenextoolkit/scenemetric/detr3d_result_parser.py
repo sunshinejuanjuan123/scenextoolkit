@@ -70,7 +70,7 @@ def parse_detr3d_result(uniscene_root):
         DistancedInfoRow = [{"Name": "VEHICLE_CAR_{}".format(i * 10),
                             "Gt Num": car_data.get("gt", [0] * 20)[i],
                              "Pred Num": car_data.get("pred", [0] * 20)[i],
-                             "True-pred Num": car_data.get("fp_pred", [0] * 20)[i],
+                             "True-pred Num": car_data.get("tp_pred", [0] * 20)[i],
                              "Precision": car_data.get("precision_ring", [-1] * 20)[i],
                              "Recall": car_data.get("recall_ring", [-1] * 20)[i],
                              }for i in range(20)]
