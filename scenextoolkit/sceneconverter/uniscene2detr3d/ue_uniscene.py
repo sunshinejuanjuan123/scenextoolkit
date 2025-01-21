@@ -9,6 +9,8 @@ from scenextoolkit.utils.file import load_jsonl, load_json
 from scenextoolkit.sceneconverter.uniscene2detr3d.papgt import dump_train_json_local
 from scenextoolkit.utils.proto import extract_matrix_from_proto_cam_ue, proto_type_to_pvb_label
 
+from scenextoolkit.scenequery.elements import Camera
+
 
 def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
 
@@ -56,10 +58,11 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
     cam_infos = {}
     for cam in cam_list:
         print(cam['camera_name'])
-        intr, dist, extr = extract_matrix_from_proto_cam_ue(cam)
-        cam['intr'] = intr
-        cam['dist'] = dist
-        cam['extr'] = np.array(extr)
+        # intr, dist, extr = extract_matrix_from_proto_cam_ue(cam)
+        camobj = Camera.from_ue_proto_info(cam)
+        cam['intr'] = camobj.intrinsic_matrix.tolist()
+        cam['dist'] = camobj.dist_coeffs
+        cam['extr'] = camobj.extrinsic_matrix
         cam['extr'][:3, :3] = np.linalg.inv(np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]])) @ cam['extr'][:3, :3]
         cam['extr'] = np.linalg.inv(cam['extr'])
         cam_infos[cam['camera_id']] = cam
@@ -119,7 +122,7 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
             #     cam_timestamp = cam_timestamp.split('_')[1]
             # cam_timestamp += '0' * (19 - len(cam_timestamp))
             # cam_timestamp += '0' * 9
-            cam_timestamp = int(sensor_frame['timestamp']*1e9)
+            cam_timestamp = int(sensor_frame['timestamp'] * 1e9)
 
             if dst_path is None:
                 image_path = os.path.join(ceph_root, img_file_path)
@@ -146,7 +149,7 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
         ego_rotation = Rotation.from_euler('z', ego_obj_state['heading'])
         ego_matrix = np.identity(4)
         ego_matrix[:3, :3] = ego_rotation.as_matrix()
-        ego_matrix[:3, 3] = np.array([ego_obj_state['center_x'], ego_obj_state['center_y'], ego_obj_state['center_z']])
+        ego_matrix[:3, 3] = np.array([ego_obj_state['center_x'], ego_obj_state['center_y'], ego_obj_state['center_z'] - ego_obj_state['height'] / 2])
 
         for obj_id, obj_info in obj_frames[timestamp].items():
             # frame_info['gt_boxes'].append(obj_info['bbox3d'])
