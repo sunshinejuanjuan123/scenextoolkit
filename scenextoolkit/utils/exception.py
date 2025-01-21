@@ -22,13 +22,19 @@ def exception_handler(func):
     def wrapped_func(*args, **kwargs):
         try:
             return func(*args, **kwargs)
+        except KeyboardInterrupt as e:
+            exception_logging(e)
+            raise e
         except BaseException as e:
             exception_logging(e)
 
     def wrapped_class_method(self, *args, **kwargs):
         try:
             return func(self, *args, **kwargs)
-        except Exception as e:
+        except KeyboardInterrupt as e:
+            exception_logging(e)
+            raise e
+        except BaseException as e:
             exception_logging(e)
 
     if is_class_method(func):
