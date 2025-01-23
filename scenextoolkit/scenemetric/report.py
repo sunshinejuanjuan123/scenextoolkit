@@ -8,6 +8,7 @@
 
 import os
 import pandas as pd
+from scenextoolkit.config.metric import MetricSettings
 
 
 def merge_report_in_single_case_3dgs(uniscene_folder: str, casename: str = None):
@@ -17,7 +18,7 @@ def merge_report_in_single_case_3dgs(uniscene_folder: str, casename: str = None)
 
     metric_folder = os.path.join(uniscene_folder, "metric")
     output_file = os.path.join(metric_folder, "report.csv")
-    output_file2 = os.path.join("/data/report", f"{casename}_3dgs.csv")
+    output_file2 = os.path.join(MetricSettings.report_path, f"{casename}_3dgs.csv")
     # output_file2 = os.path.join("/data/report", f"{casename}.csv")
 
     csv_files = {
@@ -65,7 +66,7 @@ def merge_report_in_single_case(uniscene_folder: str, casename: str = None):
 
     metric_folder = os.path.join(uniscene_folder, "metric")
     output_file = os.path.join(metric_folder, "report.csv")
-    output_file2 = os.path.join("/data/report", f"{casename}.csv")
+    output_file2 = os.path.join(MetricSettings.report_path, f"{casename}.csv")
 
     csv_files = {
         "3D": "ouput_results/eval_results_4cls.csv",
@@ -139,7 +140,11 @@ def merge(target_folder):
 if __name__ == "__main__":
     # uniscene_folder = "/data/e2e/metric/2024_07_05_15_10_35_pilotGtParser_3dgs"
     # merge_report_in_single_case(uniscene_folder)
-    uniscenes_folder = "/data/pvbconverter_18"
+    import sys
+    if len(sys.argv) > 1:
+        uniscenes_folder = sys.argv[1]
+    else:
+        uniscenes_folder = "/data/pvbconverter_ue/batch_metric"
     merge_reports_in_single_folder(uniscenes_folder)
-    uniscenes_folder = "/data/pvbconverter_18_3dgs"
-    merge_reports_in_single_folder(uniscenes_folder)
+    # uniscenes_folder = "/data/pvbconverter_18_3dgs"
+    # merge_reports_in_single_folder(uniscenes_folder)

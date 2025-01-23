@@ -18,4 +18,4 @@ for scene_dir in os.listdir(root):
         os.system(f"""python -m scenextoolkit.scenemetric -i {scene_root} -u -m -d --ue""")
 
         # metric2d
-        os.system(f"""python -m scenextoolkit.scenemetric -i {scene_root} -r""")
+        os.system(f"""python -m scenextoolkit.scenemetric -i {scene_root} -r --ue""")

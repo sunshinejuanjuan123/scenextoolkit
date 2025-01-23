@@ -52,7 +52,7 @@ class Actor:
         ego_rotation = R.from_euler('z', -ego_obj._heading)
         ego_matrix = np.identity(4)
         ego_matrix[:3, :3] = ego_rotation.as_matrix()
-        ego_matrix[:3, 3] = np.array([ego_obj._center_pos[0], -ego_obj._center_pos[1], ego_obj._center_pos[2]])
+        ego_matrix[:3, 3] = np.array([ego_obj._center_pos[0], -ego_obj._center_pos[1], ego_obj._center_pos[2] - ego_obj._shape[2] / 2])
 
         obj_xyz = np.array([obj._center_pos[0], -obj._center_pos[1], obj._center_pos[2], 1])
         obj_xyz = np.linalg.inv(ego_matrix) @ obj_xyz
@@ -278,6 +278,6 @@ if __name__ == '__main__':
 
     # ========== MODE 3: UNISCENE ==========
 
-    data_path = '/data/pvbconverter_ue/GtParse12_20/plannerGt/unisceneproto.json'
+    data_path = '/data/pvbconverter_ue/batch/GtParser_1_20/plannerGt/unisceneproto.json'
     camera_name = 'center_camera_fov120'
     main(data_path, camera_name, index=None, interval=100)

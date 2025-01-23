@@ -91,16 +91,18 @@ def proc_one_case_uniscene2detr3d(data_root, dst_path=None):
 
         sensor_frame = sensor_frames[index]
         for img_info in sensor_frame['camera_data']:
-
             img_file_path = img_info['file_path']
 
             cam_info = cam_infos[img_info['sensor_id']]
 
             cam_name = cam_info['camera_name']
+            if 'fov195' in cam_name:
+                continue
+
             if cam_name in camera_map.keys():
                 cam_name = camera_map[cam_name]
 
-            cam_timestamp = int(sensor_frame['timestamp']*1e9)
+            cam_timestamp = int(sensor_frame['timestamp'] * 1e9)
 
             if dst_path is None:
                 image_path = os.path.join(ceph_root, img_file_path)

@@ -114,7 +114,9 @@ KEY_YOLO_CLASSES = ["car", "truck", "bus", "person", "bicycle"]
 
 class Evaluator2D:
 
-    def __init__(self, data_folder, result_folder: str, yolo_path: str) -> None:
+    def __init__(self, data_folder, result_folder: str, yolo_path: str, is_ue: bool = False) -> None:
+
+        self.is_ue = is_ue
 
         self.model_YOLO = YOLO(yolo_path)
         self.yolo_classes = self.model_YOLO.names
@@ -125,7 +127,7 @@ class Evaluator2D:
         with open(self.data_path) as f:
             self.datas = json.load(f)
         self.scenario = ScenarioObj.from_proto_info(self.datas)
-        self.cameras = CamerasObj.from_proto_info(self.datas['cameras'])
+        self.cameras = CamerasObj.from_proto_info(self.datas['cameras'], self.is_ue)
         self.images = ImagesObj.from_proto_info(self.datas['sensor_frames'])
         if os.path.exists(os.path.join(self.data_folder, "pilotGtParser/clip_hdmap.json")):
             if not os.path.exists(os.path.join(self.data_folder, "mapGt/gt.jsonl")):
@@ -378,7 +380,7 @@ class Evaluator2D:
 
         gt_bbox_img = np.zeros(image.shape[:2], dtype=np.uint8)
         for obj in objs.values():
-            actor = obj.get_viewer_actor()
+            actor = obj.get_viewer_actor(self.is_ue)
             center_ego = np.array([actor.x, actor.y, actor.z])  # 世界坐标中心点
 
             # 计算 3D 边界框的8个顶点

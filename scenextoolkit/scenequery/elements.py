@@ -352,11 +352,14 @@ class SensorFrames(BaseElement):
 
 
 class ObjectState(BaseElement):
-
     class ViewerActor:
-        def __init__(self, obj) -> None:
+        def __init__(self, obj: 'ObjectState', ue=False) -> None:
 
-            self._init_from_uniscene(obj)
+            if ue:
+                ego_obj = obj.parent.ego_track.get_object_status_by_timestamp(obj._timestamp)
+                self._init_from_uniscene_ue(obj, ego_obj)
+            else:
+                self._init_from_uniscene(obj)
 
             self.rotation_matrix: np.ndarray = R.from_euler('z', self.yaw).as_matrix()
 
@@ -367,6 +370,20 @@ class ObjectState(BaseElement):
             self.x, self.y, self.z = obj._position_from_ego
             self.dx, self.dy, self.dz = obj._shape
             self.roll, self.pitch, self.yaw = 0, 0, obj._heading_from_ego
+
+        def _init_from_uniscene_ue(self, obj: 'ObjectState', ego_obj: 'ObjectState'):
+
+            ego_rotation = R.from_euler('z', -ego_obj._heading)
+            ego_matrix = np.identity(4)
+            ego_matrix[:3, :3] = ego_rotation.as_matrix()
+            ego_matrix[:3, 3] = np.array([ego_obj._center_pos[0], -ego_obj._center_pos[1], ego_obj._center_pos[2] - ego_obj._shape[2] / 2])
+
+            obj_xyz = np.array([obj._center_pos[0], -obj._center_pos[1], obj._center_pos[2], 1])
+            obj_xyz = np.linalg.inv(ego_matrix) @ obj_xyz
+
+            self.x, self.y, self.z = obj_xyz[:3]
+            self.dx, self.dy, self.dz = obj._shape
+            self.roll, self.pitch, self.yaw = 0, 0, -(obj._heading - ego_obj._heading)
 
         @staticmethod
         def get_bbox_corners(dx: float, dy: float, dz: float) -> np.ndarray:
@@ -464,8 +481,8 @@ class ObjectState(BaseElement):
                 0, 0, self._heading_from_ego]
         return bbox
 
-    def get_viewer_actor(self) -> ViewerActor:
-        return self.ViewerActor(self)
+    def get_viewer_actor(self, ue=False) -> ViewerActor:
+        return self.ViewerActor(self, ue)
 
 
 class Track(BaseElement):
@@ -479,6 +496,7 @@ class Track(BaseElement):
         self._roads_on_route = []
         self._vehicle_light_statu = -1
         self._vehicle_door_statu = -1
+        self.ego_track: Track = None
 
     @staticmethod
     def from_pvbgt(object_id, object_type, state):
@@ -544,6 +562,8 @@ class Scenario(BaseElement):
         scenario._sdc_track_index = proto_info['sdc_track_index']
         for track in proto_info['tracks']:
             scenario._tracks[track['object_id']] = Track.from_proto_info(track)
+        for track in scenario._tracks.values():
+            track.ego_track = scenario._tracks[scenario._sdc_track_index]
         return scenario
 
     def get_proto_info(self):

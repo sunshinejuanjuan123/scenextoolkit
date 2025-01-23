@@ -75,6 +75,8 @@ def run_yolo(args):
     """
     Run yolo metric.
     """
+    is_ue = args.ue
+
     from scenextoolkit.scenemetric.predict import Evaluator2D
     from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
     uniscene_root = args.input
@@ -82,7 +84,7 @@ def run_yolo(args):
     YOLO_MODEL = './test/model/yolo11m.pt'
     result_folder = os.path.join(args.input, "metric/camera2D")
 
-    Evaluator2D(args.input, result_folder, YOLO_MODEL).run()
+    Evaluator2D(args.input, result_folder, YOLO_MODEL, is_ue).run()
     save_folder = os.path.join(uniscene_root, "metric/camera2D-combine")
     save_video = save_folder + '.mp4'
 
