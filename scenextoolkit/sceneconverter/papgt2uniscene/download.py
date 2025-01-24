@@ -9,6 +9,8 @@
 
 """
 import os
+import shutil
+
 import json
 
 from scenextoolkit.utils.aoss import WarpedClient
@@ -42,6 +44,10 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
     # 3 下载定位信息
     client.copy_tree_2_local(os.path.join(parser_path, "ved"), os.path.join(save_path, "ved"))
 
+    # zhiji
+    if not os.path.exists(os.path.join(save_path, "ved", "bynav_inspva.csv")):
+        shutil.copy(os.path.join(save_path, "ved", "nav_inspva.csv"), os.path.join(save_path, "ved", "bynav_inspva.csv"))
+
     # 4 下载切片地图
     # if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
     #     client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
@@ -56,9 +62,11 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
             hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
         else:
             # raise NotImplementedError
-            # get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
-            # hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
-            print("no map found")
+            try:
+                get_tencent_hdmap_from_csv(os.path.join(save_path, "ved", "bynav_inspva.csv"), os.path.join(save_path, "clip_hdmap.json"))
+                hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
+            except Exception as e:
+                print("no map found")
 
     # 5 下载自车信息
     client.copy_tree_2_local(os.path.join(parser_path, "canbus"), os.path.join(save_path, "canbus"))

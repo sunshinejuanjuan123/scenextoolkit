@@ -52,7 +52,7 @@ def get_tencent_hdmap(lon_min, lat_min, lon_max, lat_max, lon_offset=0.001, lat_
 
     folder_path = os.path.dirname(dst_path)
 
-    docker_cmd = "python genMap.py -enu_orgcoord {} -rect_geocoords {} -sim_interp=true -id_mapping=true && cp hdmap.json /data/ && mv /data/hdmap.json /data/{}".\
+    docker_cmd = "timeout 5m python genMap.py -enu_orgcoord {} -rect_geocoords {} -sim_interp=true -id_mapping=true && cp hdmap.json /data/ && chmod 777 /data/hdmap.json && mv /data/hdmap.json /data/{}".\
         format(','.join([str(i) for i in enu_orgcoord]), ','.join([str(i) for i in rect_geocoords]), f'{os.path.basename(dst_path)}')
     cmd = 'docker run -it --rm -v {}:/data registry.sensetime.com/sensev2x/hdmap-gen:3e712417 bash -c "{}" '.format(folder_path, docker_cmd)
 
