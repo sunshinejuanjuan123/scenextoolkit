@@ -124,6 +124,7 @@ pytest
 
 <span style="color:red;">[DONE]</span> 将delivery的pvb数据转化为uniscenes数据。
 -i 为输入文件，-o 为输出目录，-a 为Aoss配置文件，-s为s3目标路径。-d 为启用下载，-c 为启用转换，-u 为启用上传，-m 为多线程模式。其中转换、上传可单独使用，作用于目标路径。
+-p 为指定业务线，默认为papgt，papgt_zhiji为智己业务线。
 
 NOTE:
 ```bash
@@ -134,7 +135,7 @@ sudo senseauto-pkm map_sync
 可以使用Logxtoolkit -d 命令来可视化uniscene_proto.json文件。
 
 ```bash
- python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/
+ python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/ -p papgt_zhiji
 ```
 
 ### Nuscenes2Uniscene
@@ -173,10 +174,10 @@ python -m scenextoolkit.scenemetric -i {scene_root} -r
 python -m scenextoolkit.scenemetric -i {scene_root} -d -m -s private_cloud:s3://e2e-metric/unisceneGt/ue12_20 -u
 
 # 提交评测任务
-ssh spetr-docker bash -c '; cd /root/code/detr3d_kzl; source /usr/local/lib/miniconda3/bin/activate spider; sh run.sh projects/configs/infer_configs/infer_test.py'
+ssh spetr-docker bash -c '; cd /root/code/detr3d; source /usr/local/lib/miniconda3/bin/activate spider; sh run.sh projects/configs/infer_configs/infer_test.py'
 
 # 取回评测结果
-scp -r spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results {scene_root}/metric
+scp -r spetr-docker:/root/code/detr3d/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results {scene_root}/metric
 ```
 
 #### 3DGS-TensorBoard

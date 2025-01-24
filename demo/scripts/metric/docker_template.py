@@ -8,7 +8,7 @@ KEY_STRING = "%PLACEHOLDER%"
 def generate_infer_script(uniscene_root: str):
     """Generate the template file for inference"""
 
-    srcfile = "/root/code/detr3d_kzl/scenextoolkitsdk/test/data/infer_test_template_local.txt"
+    srcfile = "/root/code/detr3d/scenextoolkitsdk/test/data/infer_test_template_local.txt"
     dstfile = os.path.join(uniscene_root, "infer_test.py")
 
     if uniscene_root.endswith("/"):

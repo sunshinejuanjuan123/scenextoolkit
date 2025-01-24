@@ -43,18 +43,18 @@ def run_detr3d_parse(args):
             client.copy_tree_2_s3(os.path.join(args.input, sub_folder),
                                   os.path.join(args.s3_path, sub_folder), args.multi_thread)
 
-    os.system(f"""scp {infer_file} spetr-docker:/root/code/detr3d_kzl/projects/configs/infer_configs/infer_test_{casename}.py""")
+    os.system(f"""scp {infer_file} spetr-docker:/root/code/detr3d/projects/configs/infer_configs/infer_test_{casename}.py""")
     os.remove(infer_file)
 
     # 3 执行
-    os.system(f"""ssh spetr-docker bash -c '; cd /root/code/detr3d_kzl; \
+    os.system(f"""ssh spetr-docker bash -c '; cd /root/code/detr3d; \
             source /usr/local/lib/miniconda3/bin/activate spider; \
             sh run.sh projects/configs/infer_configs/infer_test_{casename}.py'""")
 
     # 4 下载
     detr3d_out_dir = os.path.join(args.input, 'metric', 'ouput_results')
     os.makedirs(detr3d_out_dir, exist_ok=True)
-    os.system(f"""scp spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test_{casename}/cnop_7v/ouput_results/* \
+    os.system(f"""scp spetr-docker:/root/code/detr3d/work_dirs/infer_configs/infer_test_{casename}/cnop_7v/ouput_results/* \
             {detr3d_out_dir}""")
 
     # 5 解析

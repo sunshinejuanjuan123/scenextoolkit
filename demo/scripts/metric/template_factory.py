@@ -43,13 +43,13 @@ if __name__ == "__main__":
     os.system(f"""python -m scenextoolkit.scenemetric -i {uni_root} -d -m \
             -s {target_s3} -u""")
 
-    os.system(f"""scp {dstfile} spetr-docker:/root/code/detr3d_kzl/projects/configs/infer_configs/infer_test.py""")
+    os.system(f"""scp {dstfile} spetr-docker:/root/code/detr3d/projects/configs/infer_configs/infer_test.py""")
 
-    os.system("""ssh spetr-docker bash -c '; cd /root/code/detr3d_kzl; \
+    os.system("""ssh spetr-docker bash -c '; cd /root/code/detr3d; \
             source /usr/local/lib/miniconda3/bin/activate spider; \
             sh run.sh projects/configs/infer_configs/infer_test.py'""")
 
-    os.system(f"""scp -r spetr-docker:/root/code/detr3d_kzl/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results \
+    os.system(f"""scp -r spetr-docker:/root/code/detr3d/work_dirs/infer_configs/infer_test/cnop_7v/ouput_results \
             {os.path.join(uni_root, 'metric')}""")
 
     os.remove(dstfile)
