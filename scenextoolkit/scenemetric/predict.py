@@ -17,7 +17,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from scenextoolkit.scenemetric.model import TwinLiteNet
-from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
+# from scenextoolkit.sceneviewer.papgt_viewer import PAPGTViewer
+from scenextoolkit.scenemetric.uniscene_mapgt import PAPGTViewer
 from scenextoolkit.sceneviewer.bbox_viewer import MapGt
 from scenextoolkit.scenequery.elements import ObjectState as ObjectStateObj
 from scenextoolkit.scenequery.elements import Scenario as ScenarioObj
@@ -138,12 +139,11 @@ class Evaluator2D:
         self.metric = {}
 
     def init_mapGt(self):
-        inspva_path = os.path.join(self.data_folder, 'pilotGtParser', 'ved', 'bynav_inspva.csv')
-        gt_label_path = os.path.join(self.data_folder, 'pvbGt', 'gt.jsonl')
+        gt_label_path = os.path.join(self.data_folder, 'plannerGt', 'unisceneproto.json')
         hdmap_path = os.path.join(self.data_folder, 'pilotGtParser', 'clip_hdmap.json')
         mapgt_path = os.path.join(self.data_folder, 'mapGt', 'gt.jsonl')
 
-        viewer = PAPGTViewer(inspva_path, gt_label_path, hdmap_path)
+        viewer = PAPGTViewer(gt_label_path, hdmap_path)
         viewer.generate_mapgt(mapgt_path)
 
     def run(self):
