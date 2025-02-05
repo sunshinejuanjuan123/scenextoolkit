@@ -9,6 +9,10 @@ def uniscene_proto_slicer(input_file, slice_index=slice(0, 200)):
     with open(input_file, 'r') as f:
         data = json.load(f)
 
+    if (slice_index.stop is None or slice_index.stop >= len(data["timestamps_seconds"])) and slice_index.start == 0:
+        print("No slicing needed")
+        return
+
     data["timestamps_seconds"] = data["timestamps_seconds"][slice_index]
     data["sensor_frames"] = data["sensor_frames"][slice_index]
     data["ego_status"] = data["ego_status"][slice_index]
