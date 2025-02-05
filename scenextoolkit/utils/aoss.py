@@ -3,12 +3,29 @@ from io import StringIO
 import os
 import multiprocessing as mp
 from tqdm import tqdm
+from functools import cached_property
+import configparser
+
+from scenextoolkit.config.common import CommonSettings
 
 
 class WarpedClient(Client):
 
     def __init__(self, *args, **kwargs):
+
+        if len(args) == 0:
+            args = (CommonSettings.aoss_conf, )
+
         super().__init__(*args, **kwargs)
+
+    @cached_property
+    def config(self):
+        """
+        Parses the AOSS config file and returns it as a ConfigParser object.
+        """
+        config = configparser.ConfigParser()
+        config.read([CommonSettings.aoss_conf])
+        return config
 
     def get_text_file_by_s3_key(self, s3_path):
         """
@@ -91,3 +108,41 @@ class WarpedClient(Client):
             os.makedirs(os.path.dirname(os.path.join(dst_path, local_path)), exist_ok=True)
             self.download_file(s3_file_path, os.path.join(dst_path, local_path))
             break
+
+    def aws_sync(self, src_path, dst_path):
+        """
+        Sync a tree between S3 and local file system using the aws cli.
+        """
+        if "s3:" in src_path:
+            cluster = src_path.split(":")[0]
+            src_path = src_path.replace(cluster + ":", "")
+        else:
+            cluster = dst_path.split(":")[0]
+            dst_path = dst_path.replace(cluster + ":", "")
+        prefix_cmd = self.parse_aws_config(cluster)
+        cmd = prefix_cmd + " s3 sync {0} {1}".format(src_path, dst_path)
+        os.system(cmd)
+
+    def parse_aws_config(self, cluster):
+        """
+        Parse aws credentials from config file
+        """
+        if cluster in self.config:
+            print("cluster found")
+        else:
+            print("cluster not found")
+        access_key = self.config[cluster]["access_key"]
+        secret_key = self.config[cluster]["secret_key"]
+        host_base = self.config[cluster]["host_base"]
+
+        cmd = "AWS_ACCESS_KEY_ID={0} AWS_SECRET_ACCESS_KEY={1} aws --endpoint-url {2} "
+
+        return cmd.format(access_key, secret_key, host_base)
+
+
+if __name__ == "__main__":
+    """
+    Testing code
+    """
+    client = WarpedClient()
+    client.aws_sync("private_cloud:s3://e2e-metric/full_scene/GtParser_1_22_A02-548", "/tmp/GtParser_1_22_A02-548")
