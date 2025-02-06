@@ -30,6 +30,7 @@ Table of Contents
         * [Uniscenes2Detr3D](#uniscenes2detr3d)
         * [PvbGt2UniAD](#pvbgt2uniad)
     * [2.3 SceneMetric](#23-scenemetric)
+        * [All in one](#all-in-one)
         * [2D Metric](#2d-metric)
         * [3D Metric](#3d-metric)
         * [3DGS-TensorBoard](#3dgs-tensorboard)
@@ -160,6 +161,13 @@ sudo senseauto-pkm map_sync
 
 ### 2.3 SceneMetric
 使用2d及3d检测算法对uniscene格式的数据进行推理，并计算相应指标。
+
+#### All in One
+
+使用说明：-u，目标uniscene位置，-s 开始uniscene帧数，-e结束uniscene帧数（如果需要取最后一个则不要使用该参数，-1传参结果为取到倒数第二个），--ue是否是ue来源的unisceneproto
+```bash
+python demo/scripts/metric/one_step_metric.py -u /data/pvbconverter_ue/batch/GtParser_1_22_A02-548 -s 0 {-e -100} {--ue} 
+```
 
 #### 2D Metric
 使用YOLOv11检测2D bbox，使用TLNN检测车道线及可行驶区域，输出为csv文件及视频。
