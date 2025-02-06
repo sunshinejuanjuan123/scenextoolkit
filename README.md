@@ -80,6 +80,14 @@ cd aoss-python-sdk-2.2.6
 pip3 install .
 ```
 
+安装 `AWSCLI` 依赖：
+```sh
+wget https://quark.aoss.cn-sh-.sensecoreapi-oss.cn/quarkoss/release/awscli-...tar.gz
+tar -xvf awscli-...tar.gz
+cd /awscli-..
+python setup.py install --user
+```
+
 ## 2 快速测试
 
 # Tutorial
