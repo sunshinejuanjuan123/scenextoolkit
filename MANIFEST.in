@@ -1,1 +1,2 @@
 include scenextoolkit/scenemetric/model/twinlitenet/best.pth
+include scenextoolkit/config/aoss.conf
