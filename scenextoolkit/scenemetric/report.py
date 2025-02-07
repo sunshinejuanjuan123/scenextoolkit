@@ -142,9 +142,9 @@ if __name__ == "__main__":
     # merge_report_in_single_case(uniscene_folder)
     import sys
     if len(sys.argv) > 1:
-        uniscenes_folder = sys.argv[1]
+        uniscenes_folder = sys.argv[-1]
     else:
         uniscenes_folder = "/data/pvbconverter_ue/batch_metric"
-    merge_reports_in_single_folder(uniscenes_folder)
+    merge_report_in_single_case(uniscenes_folder)
     # uniscenes_folder = "/data/pvbconverter_18_3dgs"
     # merge_reports_in_single_folder(uniscenes_folder)

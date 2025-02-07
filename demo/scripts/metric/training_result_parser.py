@@ -12,9 +12,11 @@ import json
 import csv
 import os
 
+import sys
+
 import pandas as pd
 
-json_file = os.path.join(os.path.dirname(__file__), "eval_results_4cls.json")
+json_file = os.path.join(sys.argv[1], "eval_results_4cls.json")
 result_dict = json.load(open(json_file, "r"))
 
 json_file_name = os.path.basename(json_file)
