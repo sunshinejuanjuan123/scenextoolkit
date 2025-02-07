@@ -5,7 +5,7 @@ try:
 except:
     print("Please install scenextoolkit to use slicer")
 
-UPLOAD_CMD = "python3 demo/scripts/upload.py test/data/aoss.conf {0} {1}"
+UPLOAD_CMD = "python3 demo/scripts/upload.py scenextoolkit/config/aoss.conf {0} {1}"
 
 RUN_CMD = """ssh spetr-docker bash -c '; cd /root/code/detr3d; \
             now=$(date +"%Y%m%d_%H%M%S"); bash -x run_metric_all.sh \
