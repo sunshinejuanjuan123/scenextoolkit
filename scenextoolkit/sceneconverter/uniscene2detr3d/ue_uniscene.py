@@ -7,7 +7,7 @@ from scipy.spatial.transform import Rotation
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_jsonl, load_json
 from scenextoolkit.sceneconverter.uniscene2detr3d.papgt import dump_train_json_local
-from scenextoolkit.utils.proto import extract_matrix_from_proto_cam_ue, proto_type_to_pvb_label
+from scenextoolkit.utils.proto import proto_type_to_pvb_label
 
 from scenextoolkit.scenequery.elements import Camera
 
