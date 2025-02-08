@@ -73,7 +73,8 @@ def parser_ego_state_fro_csv(csv_data: pd.DataFrame, use_GCJ02: bool = False):
         llh = [csv_data["log(deg)"][i], csv_data["lat(deg)"][i], csv_data["alt(m)"][i]]
         enu_velocity = [csv_data["ve(m/s)"][i], csv_data["vn(m/s)"][i], csv_data["vu(m/s)"][i]]
         rpy = [csv_data["roll(rad)"][i], csv_data["pitch(rad)"][i], csv_data["yaw(rad)"][i]]
-        rpy[-1] = get_yaw_from_azimuth(rpy[-1])
+        if PapGt2UnisceneConfig.USE_AZIMUTH:
+            rpy[-1] = get_yaw_from_azimuth(rpy[-1])
         velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
 
         result[timestammp] = {
@@ -227,121 +228,130 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 ##############################################
 
 @exception_handler
-def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(-201, -1)):
-    """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
-    parser_path = os.path.join(root_path, "pilotGtParser")
-    pvb_path = os.path.join(root_path, "pvbGt")
-    csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
-    anno_path = os.path.join(pvb_path, "gt.jsonl")
-    save_path = os.path.join(root_path, "plannerGt", "unisceneproto.json")
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
 
-    sensor_frame_id = 0
+    try:
 
-    data_dict = {}
-    data_dict["scenario_id"] = root_path.split("/")[-1]
-    data_dict["sdc_track_index"] = PapGt2UnisceneConfig.SDC_TRACK_INDEX
-    sdc_track_index = data_dict["sdc_track_index"]
-    data_dict["data_source"] = "pvbGt"
-    data_dict["coordinate_system"] = PapGt2UnisceneConfig.COORDINATE_SYSTEM
-    data_dict["crs"] = PapGt2UnisceneConfig.CRS
-    data_dict["tracks"] = {}
-    data_dict["ego_status"] = []
-    data_dict["timestamps_seconds"] = []
-    data_dict["sensor_frames"] = []
+        """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
+        parser_path = os.path.join(root_path, "pilotGtParser")
+        pvb_path = os.path.join(root_path, "pvbGt")
+        csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+        anno_path = os.path.join(pvb_path, "gt.jsonl")
+        save_path = os.path.join(root_path, "plannerGt", "unisceneproto.json")
 
-    init = False
+        sensor_frame_id = 0
 
-    csv_data = pd.read_csv(csv_path)
-    anno_gts = load_jsonl(anno_path)
+        data_dict = {}
+        data_dict["scenario_id"] = root_path.split("/")[-1]
+        data_dict["sdc_track_index"] = PapGt2UnisceneConfig.SDC_TRACK_INDEX
+        sdc_track_index = data_dict["sdc_track_index"]
+        data_dict["data_source"] = "pvbGt"
+        data_dict["coordinate_system"] = PapGt2UnisceneConfig.COORDINATE_SYSTEM
+        data_dict["crs"] = PapGt2UnisceneConfig.CRS
+        data_dict["tracks"] = {}
+        data_dict["ego_status"] = []
+        data_dict["timestamps_seconds"] = []
+        data_dict["sensor_frames"] = []
 
-    if anno_slice is not None:
-        anno_gts = anno_gts[anno_slice]
+        init = False
 
-    # 获取索引
-    gps_result = parser_ego_state_fro_csv(csv_data)
+        csv_data = pd.read_csv(csv_path)
+        anno_gts = load_jsonl(anno_path)
 
-    # 将 每个 anno_gt 找到 csv_data 中的 最近的时间戳
-    timestamp_np = np.array(list(gps_result.keys()))
+        if anno_slice is not None:
+            anno_gts = anno_gts[anno_slice]
 
-    for frame_data in anno_gts:
+        # 获取索引
+        gps_result = parser_ego_state_fro_csv(csv_data)
 
-        if not frame_data["valid"]:
-            continue
+        # 将 每个 anno_gt 找到 csv_data 中的 最近的时间戳
+        timestamp_np = np.array(list(gps_result.keys()))
 
-        timestamp = int(frame_data["timestamp"] / 1e6)
+        for frame_data in anno_gts:
 
-        # 找到最近的时间戳
-        timestamp_diff = np.abs(timestamp_np - timestamp)
-        min_index = timestamp_diff.argmin()
-        min_timestamp = timestamp_np[min_index]
-        gps_data = gps_result[min_timestamp]
+            if not frame_data["valid"]:
+                continue
 
-        # 检查 velocity 是否 相近
-        gps_enu_velocity = gps_data["enu_velocity"]
-        line_enu_velocity = frame_data["ego_velocity"]
+            timestamp = int(frame_data["timestamp"] / 1e6)
 
-        if abs(gps_enu_velocity[0] - line_enu_velocity[0]) > 1 or abs(gps_enu_velocity[1] - line_enu_velocity[1]) > 1:
-            continue
+            # 找到最近的时间戳
+            timestamp_diff = np.abs(timestamp_np - timestamp)
+            min_index = timestamp_diff.argmin()
+            min_timestamp = timestamp_np[min_index]
+            gps_data = gps_result[min_timestamp]
 
-        timestamp_uni = frame_data["timestamp"] / 1e9
+            # 检查 velocity 是否 相近
+            gps_enu_velocity = gps_data["enu_velocity"]
+            line_enu_velocity = frame_data["ego_velocity"]
 
-        if not init:
-            # 使用第一帧信息进行初始化
-            init = True
-            # t = Transform(*gps_data["llh"])
-            # use clip_map enu_origin
-            clipmap_file = os.path.join(parser_path, "clip_hdmap.json")
-            if os.path.exists(clipmap_file):
-                enu_origin = load_json(clipmap_file)["value0"]["header"]["origin"]
-                data_dict["enu_origin"] = {
-                    "longitude": enu_origin["lon"],
-                    "latitude": enu_origin["lat"],
-                    "elevation": enu_origin["height"]
+            if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > 1 or timestamp_diff.min() > 300:
+                continue
+
+            timestamp_uni = frame_data["timestamp"] / 1e9
+
+            if not init:
+                # 使用第一帧信息进行初始化
+                init = True
+                # t = Transform(*gps_data["llh"])
+                # use clip_map enu_origin
+                clipmap_file = os.path.join(parser_path, "clip_hdmap.json")
+                if os.path.exists(clipmap_file):
+                    enu_origin = load_json(clipmap_file)["value0"]["header"]["origin"]
+                    data_dict["enu_origin"] = {
+                        "longitude": enu_origin["lon"],
+                        "latitude": enu_origin["lat"],
+                        "elevation": enu_origin["height"]
+                    }
+                    t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
+                else:
+                    enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
+                    data_dict["enu_origin"] = {
+                        "longitude": enu_origin[0],
+                        "latitude": enu_origin[1],
+                        "elevation": enu_origin[2]
+                    }
+                    t = Transform(*enu_origin)
+
+                papgt_sensor_info_init(data_dict, pvb_path, frame_data)
+                data_dict["tracks"][sdc_track_index] = {
+                    "object_id": sdc_track_index,
+                    "object_type": 1, "object_states": [],
+                    "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
+                    "roads_on_route": []
                 }
-                t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
-            else:
-                enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
-                data_dict["enu_origin"] = {
-                    "longitude": enu_origin[0],
-                    "latitude": enu_origin[1],
-                    "elevation": enu_origin[2]
-                }
-                t = Transform(*enu_origin)
+            # per frame_data 更新
+            data_dict["timestamps_seconds"].append(timestamp_uni)
 
-            papgt_sensor_info_init(data_dict, pvb_path, frame_data)
-            data_dict["tracks"][sdc_track_index] = {
-                "object_id": sdc_track_index,
-                "object_type": 1, "object_states": [],
-                "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
-                "roads_on_route": []
-            }
+            papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni)
+            sensor_frame_id += 1
+            papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t)
 
-        # per frame_data 更新
-        data_dict["timestamps_seconds"].append(timestamp_uni)
+        data_dict["cameras"] = list(data_dict["cameras"].values())
+        data_dict["lidars"] = list(data_dict["lidars"].values())
+        for track in data_dict["tracks"].values():
+            last_state = track["object_states"][-1]
+            track["destination"] = {"x": last_state["center_x"], "y": last_state["center_y"], "z": last_state["center_z"]}
+        data_dict["tracks"] = list(data_dict["tracks"].values())
 
-        papgt_sensor_frame_extract(data_dict, frame_data, sensor_frame_id, timestamp_uni)
-        sensor_frame_id += 1
-        papgt_flow_frame_extract(data_dict, frame_data, timestamp_uni, gps_data, sdc_track_index, t)
+        # dump unisceneproto
+        os.makedirs(os.path.dirname(save_path), exist_ok=True)
+        save_json(save_path, data_dict)
 
-    data_dict["cameras"] = list(data_dict["cameras"].values())
-    data_dict["lidars"] = list(data_dict["lidars"].values())
-    for track in data_dict["tracks"].values():
-        last_state = track["object_states"][-1]
-        track["destination"] = {"x": last_state["center_x"], "y": last_state["center_y"], "z": last_state["center_z"]}
-    data_dict["tracks"] = list(data_dict["tracks"].values())
+        mining(root_path)
 
-    # dump unisceneproto
-    os.makedirs(os.path.dirname(save_path), exist_ok=True)
-    save_json(save_path, data_dict)
+        generate_dist_mask(root_path)
 
-    mining(root_path)
+        # dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
+        # dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
 
-    generate_dist_mask(root_path)
+        return True
 
-    # dataset = proc_one_case_pvbgt2detr3d(root_path, os.path.join(s3_path, "pvbGt"))
-    # dump_train_json_local(dataset, os.path.join(root_path, "pvbTrain"), 0, os.path.join(s3_path, "pvbTrain"))
-
-    return True
+    except Exception as e:
+        print("Processing Error:", e)
+        cmd = "rm -rf %s" % root_path
+        print(cmd)
+        os.system(cmd)
+        raise e
 
 
 def process_one_scene_papgt2uniscene_muti(args):
@@ -368,11 +378,6 @@ def process_scenes_by_folder(root_path: str, use_multithread: bool = False, s3_p
                 for case in cases]
         for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene_muti, args),
                         total=len(args), desc='Processing Scene'):
-            if res != True:
-                print("Processing Error:", res)
-                cmd = "rm -rf %s" % os.path.join(root_path, case)
-                print(cmd)
-                os.system("rm -rf %s" % os.path.join(root_path, case))
             pass
 
         pool.close()
