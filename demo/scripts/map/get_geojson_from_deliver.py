@@ -40,12 +40,17 @@ def single_clip_process(item: dict) -> dict:
         parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
         parser_name = parser_s3Path.split("/")[-1]
 
-        csv_iofile = client.get_text_file_by_s3_key(os.path.join(parser_s3Path, "ved", "bynav_inspva.csv"))
+        if client.contains(os.path.join(parser_s3Path, "ved", "bynav_inspva.csv")):
+            csv_iofile = client.get_text_file_by_s3_key(os.path.join(parser_s3Path, "ved", "bynav_inspva.csv"))
+        else:
+            csv_iofile = client.get_text_file_by_s3_key(os.path.join(parser_s3Path, "ved", "nav_inspva.csv"))
+
         csv_data = pd.read_csv(csv_iofile)
         ego_state = parser_ego_state_fro_csv(csv_data, True)
 
         feature = deepcopy(default_feature)
         feature['properties']['name'] = parser_name
+        feature['properties']['data-tag'] = json.dumps(item)
         for timestamp in sorted(ego_state.keys())[::100]:
             feature['geometry']['coordinates'].append(ego_state[timestamp]["llh"])
 
