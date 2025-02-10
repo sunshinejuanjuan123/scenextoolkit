@@ -115,7 +115,7 @@ def shift_uniscene_proto(uniscene_proto, output_filename, xyz_shift, rpy_shift, 
         os.rename(uniscene_proto,
                   uniscene_proto + ".{}.before_shift".format(time.strftime("%Y%m%d_%H%M%S")))
 
-    with open(uniscene_proto, "w") as f:
+    with open(output_filename, "w") as f:
         json.dump(uniscene_data, f, indent=4)
 
 
