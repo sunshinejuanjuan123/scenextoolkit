@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 import functools
 
 
-def shift_uniscene_proto(uniscene_proto, xyz_shift, rpy_shift, shift_transform="local"):
+def shift_uniscene_proto(uniscene_proto, output_filename, xyz_shift, rpy_shift, shift_transform="local"):
     """
     Shift the pose of a UniScene proto
     :param uniscene_proto: The path to the UniScene proto
@@ -111,8 +111,9 @@ def shift_uniscene_proto(uniscene_proto, xyz_shift, rpy_shift, shift_transform="
             obj.calulate_state_rel_ego(ego_obj)
             track["object_states"][index] = obj.get_proto_info()
 
-    os.rename(uniscene_proto,
-              uniscene_proto + ".{}.before_shift".format(time.strftime("%Y%m%d_%H%M%S")))
+    if output_filename == uniscene_proto:
+        os.rename(uniscene_proto,
+                  uniscene_proto + ".{}.before_shift".format(time.strftime("%Y%m%d_%H%M%S")))
 
     with open(uniscene_proto, "w") as f:
         json.dump(uniscene_data, f, indent=4)
@@ -135,9 +136,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description='Shift the pose of a UniScene proto')
     parser.add_argument('-u', '--uniscene_proto', type=str, help='The UniScene proto',
                         default="/data/pvbconverter_18_dummy/2024_07_05_15_10_35_pilotGtParser/plannerGt/unisceneproto.json")
+    parser.add_argument('-o', '--output', type=str, help='The output filename of the shifted UniScene proto', default=None)
     parser.add_argument('-t', '--shift-transform', type=str, help='The shift type in [local, global(TBD)]', default="local")
     parser.add_argument('-p', '--position-translation', type=functools.partial(parse_floats, length=3), help='The translation in XYZ coordinates', default=[0.0, -1.0, 0.0])
     args = parser.parse_args()
+
+    if args.output is None:
+        args.output = args.uniscene_proto
 
     if args.shift_transform == "local":
         xyz_shift = np.array(args.position_translation)
@@ -145,4 +150,4 @@ if __name__ == "__main__":
     else:
         raise NotImplementedError
 
-    shift_uniscene_proto(args.uniscene_proto, xyz_shift, rpy_shift, args.shift_transform)
+    shift_uniscene_proto(args.uniscene_proto, args.output, xyz_shift, rpy_shift, args.shift_transform)
