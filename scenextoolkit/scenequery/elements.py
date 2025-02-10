@@ -433,11 +433,11 @@ class ObjectState(BaseElement):
         object_state._acc = [proto_info['acceleration_x'], proto_info['acceleration_y'], 0]
         object_state._valid = proto_info['valid']
         object_state._position_from_ego = point_to_list3d(proto_info['position_from_ego']) if 'position_from_ego' in proto_info else None
-        object_state._velocity_from_ego = point_to_list3d(proto_info['position_from_ego']) if 'velocity_from_ego' in proto_info else None
+        object_state._velocity_from_ego = point_to_list3d(proto_info['velocity_from_ego']) if 'velocity_from_ego' in proto_info else None
         object_state._heading_from_ego = proto_info['heading_from_ego'] if 'heading_from_ego' in proto_info else None
         object_state._pvb_attributes = json.loads(proto_info['pvb_attributes']) if ('pvb_attributes' in proto_info and proto_info['pvb_attributes'] != "") else None
         object_state._quaternion = [proto_info['quaternion']['x'], proto_info['quaternion']['y'],
-                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'x' in proto_info else None
+                                    proto_info['quaternion']['z'], proto_info['quaternion']['w']] if 'quaternion' in proto_info else None
         return object_state
 
     def get_proto_info(self) -> typing.Dict:
@@ -483,6 +483,32 @@ class ObjectState(BaseElement):
 
     def get_viewer_actor(self, ue=False) -> ViewerActor:
         return self.ViewerActor(self, ue)
+
+    @property
+    def timestamp(self) -> float:
+        return self._timestamp
+
+    @property
+    def obj_state_to_transform_matrix(self) -> np.ndarray:
+        """
+        将object state转换为transform matrix
+        """
+        transform = np.eye(4)
+        transform[:3, :3] = R.from_quat(self._quaternion).as_matrix()
+        transform[:3, 3] = np.array([self._center_pos[0], self._center_pos[1], self._center_pos[2]])
+
+        return transform
+
+    def calulate_state_rel_ego(self, ego_obj: 'ObjectState'):
+        """
+        计算相对ego的object state
+        """
+        obj_transform_under_enu = self.obj_state_to_transform_matrix
+        ego_transform_under_enu = ego_obj.obj_state_to_transform_matrix
+        obj_transform_under_ego = np.linalg.inv(ego_transform_under_enu) @ obj_transform_under_enu
+        self._position_from_ego = obj_transform_under_ego[:3, 3].tolist()
+        self._velocity_from_ego = np.linalg.inv(ego_transform_under_enu[:3, :3]) @ self._velocity
+        self._heading_from_ego = R.from_matrix(obj_transform_under_ego[:3, :3]).as_euler('xyz')[2]
 
 
 class Track(BaseElement):
