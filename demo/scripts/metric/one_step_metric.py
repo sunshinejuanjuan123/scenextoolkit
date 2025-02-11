@@ -7,22 +7,25 @@ except:
 
 UPLOAD_CMD = "python3 demo/scripts/upload.py scenextoolkit/config/aoss.conf {0} {1}"
 
-RUN_CMD = """ssh spetr-docker \" bash -c 'cd /root/code/detr3d; \
+RUN_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
             now=$(date +"%Y%m%d_%H%M%S"); bash -x run_metric_all.sh \
             {0} /root/code/detr3d/work_dirs/uniscene/{1} {2} \
             2>&1|tee scenextoolkit_logs/eval-$now.log' \" """
 
-REUPLOAD_CMD = """ssh spetr-docker \" bash -c 'cd /root/code/detr3d; \
+REUPLOAD_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
                 source /usr/local/lib/miniconda3/bin/activate s3; \
                 python -m awscli s3 sync /root/code/detr3d/work_dirs/uniscene/{0} \
-                {1} --profile private \
+                {1} --only-show-errors --profile private \
                 --endpoint-url=http://aoss-business-v2.st-sh-01.sensecoreapi-oss.cn;' \" """
 
-REMOVE_CMD = """ssh spetr-docker \" bash -c 'cd /root/code/detr3d; \
+REMOVE_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
                 rm -rf /root/code/detr3d/work_dirs/uniscene/{0};' \" """
 
 
-def run_one_case(uniscene_root, slice_index=slice(0, None), is_ue=False, s3_prefix="private_cloud:s3://e2e-metric/full_scene"):
+def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue: bool = False, s3_prefix: str = "private_cloud:s3://e2e-metric/full_scene"):
+
+    if uniscene_root.endswith("/"):
+        uniscene_root = uniscene_root[:-1]
 
     if is_ue:
         ue_cmd = 'true'
