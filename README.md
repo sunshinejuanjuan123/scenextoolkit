@@ -83,8 +83,8 @@ pip3 install .
 安装 `AWSCLI` 依赖：
 ```sh
 wget https://quark.aoss.cn-sh-01.sensecoreapi-oss.cn/quarkoss/release/awscli-1.25.97.tar.gz
-tar -xvf awscli-...tar.gz
-cd /awscli-..
+tar -xvf awscli-1.25.97.tar.gz
+cd awscli-1.25.97
 python setup.py install --user
 ```
 
