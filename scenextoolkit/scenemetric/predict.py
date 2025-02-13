@@ -240,8 +240,8 @@ class Evaluator2D:
         metric["iou_bbox"] = iou_bbox
 
         if self.mapgt is None:
-            metric["iou_drivable"] += 1000
-            metric["iou_laneline"] += 1000
+            metric["iou_drivable"] *= -1
+            metric["iou_laneline"] *= -1
 
         img = cv2.addWeighted(overlay, OVERLAY_ALPHA, img, 1 - OVERLAY_ALPHA, 0)
         os.makedirs(os.path.join(self.result_folder, cam_obj.name), exist_ok=True)
@@ -430,7 +430,7 @@ class Evaluator2D:
 
         return iou_bbox
 
-    @ staticmethod
+    @staticmethod
     def project_to_image(points_3d: np.ndarray, cam_obj: CameraObj) -> np.ndarray:
         """ 投影3D点到2D图像 """
 
@@ -449,7 +449,7 @@ class Evaluator2D:
         points_2d = points_2d_h[:, :2] / points_2d_h[:, 2:]  # 齐次归一化
         return points_2d
 
-    @ staticmethod
+    @staticmethod
     def is_within_image(points_2d, image_width, image_height):
         """ 检查点是否在图像范围内 """
         if points_2d is None or len(points_2d) == 0:
@@ -457,7 +457,7 @@ class Evaluator2D:
         return np.all((0 <= points_2d[:, 0]) & (points_2d[:, 0] < image_width) &
                       (0 <= points_2d[:, 1]) & (points_2d[:, 1] < image_height))
 
-    @ staticmethod
+    @staticmethod
     def clip_point_to_image(point, image_width, image_height):
         """
         将点限制在图像范围内。
