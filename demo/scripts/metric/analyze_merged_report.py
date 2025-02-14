@@ -67,11 +67,12 @@ def calc_mean(report: pd.DataFrame):
     group_avg = report_filtered.groupby("group")[["Precision", "Recall"]].mean()
 
     # 输出结果
-    print(group_avg)
+    print(group_avg.round(3))
 
 
 def plot_pr_rc_by_dis(df: pd.DataFrame, title_ext: str = "", save_fig_path: str = None, show_fig: bool = True):
 
+    print(title_ext)
     calc_mean(df)
 
     # 筛选 idx 在 0 到 15 之间，并计算 group 内 Precision 和 Recall 的平均值
@@ -130,7 +131,7 @@ def plot_pr_rc_by_case(df: pd.DataFrame, title_ext: str = "", save_fig_path: str
     colors = ["tab:red", "k", "tab:green", "tab:blue", "tab:purple", "tab:orange", ]
 
     # 创建画布
-    plt.figure(figsize=(10, 6))
+    plt.figure(figsize=(16, 9))
 
     # 绘制不同方法的 Precision 和 Recall
     for i, method in enumerate(methods):
@@ -153,7 +154,7 @@ def plot_pr_rc_by_case(df: pd.DataFrame, title_ext: str = "", save_fig_path: str
         plt.plot(casenames, method_data['Recall'], label=f'{method} - Recall', linestyle="--", color=color)
 
     # 添加标题和标签
-    plt.title('Precision and Recall for Different Methods (idx=0)')
+    plt.title('Precision and Recall for Different Methods (idx=0)' + title_ext)
     plt.xlabel('Casename')
     plt.ylabel('Precision / Recall')
 
@@ -165,13 +166,28 @@ def plot_pr_rc_by_case(df: pd.DataFrame, title_ext: str = "", save_fig_path: str
 
     # 显示图表
     plt.tight_layout()
-    plt.show()
+
+    if save_fig_path is not None:
+        plt.savefig(save_fig_path, pad_inches=0.1)
+
+    if show_fig:
+        plt.show()
+    else:
+        plt.close()
 
 
 def plot_iou(df: pd.DataFrame, title_ext: str = "", save_fig_path: str = None, show_fig: bool = True):
 
+    df = df[df['idx'] == 0]
+
     # 计算每个指标的均值和标准差
     groups = df['group'].unique()
+
+    df.loc[:, 'iou_drivable'] = df['iou_drivable'].where(df['iou_drivable'] <= 1000, 0)
+    df.loc[:, 'iou_drivable_std'] = df['iou_drivable_std'].where(df['iou_drivable'] <= 1000, 0)
+
+    df.loc[:, 'iou_laneline'] = df['iou_laneline'].where(df['iou_laneline'] <= 1000, 0)
+    df.loc[:, 'iou_laneline_std'] = df['iou_laneline_std'].where(df['iou_laneline'] <= 1000, 0)
 
     # 提取每个指标的均值和标准差
     iou_drivable_means = df.groupby('group')['iou_drivable'].mean()
@@ -271,4 +287,6 @@ if __name__ == "__main__":
 
     batch_run(report)
 
-    plot_pr_rc_by_case(report)
+    title_ext = ""
+    save_fig_path = report_path.replace(".csv", "{}.png").format(" All Case" + title_ext)
+    plot_pr_rc_by_case(report, title_ext=title_ext, save_fig_path=save_fig_path)
