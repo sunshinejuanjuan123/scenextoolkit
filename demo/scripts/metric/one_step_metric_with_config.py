@@ -21,8 +21,7 @@ UPLOAD_CMD = "python3 demo/scripts/upload.py scenextoolkit/config/aoss.conf {0} 
 
 RUN_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
             bash -x run_metric_all_with_config.sh \
-            {0} /root/code/detr3d/work_dirs/uniscene/{1} {2} \
-            2>&1|tee scenextoolkit_logs/metric-{3}.log' \" """
+            {0} 2>&1|tee scenextoolkit_logs/metric-{3}.log' \" """
 
 # REUPLOAD_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
 #                 source /usr/local/lib/miniconda3/bin/activate s3; \
@@ -67,7 +66,7 @@ def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue:
 
     os.makedirs(os.path.join(uniscene_root, "log"), exist_ok=True)
     os.system(UPLOAD_CMD.format(uniscene_root, s3_with_cluster))
-    os.system(RUN_CMD.format(s3_without_cluster, scene_name, ue_cmd, time_string))
+    os.system(RUN_CMD.format(s3_without_cluster, time_string))
     # os.system(REUPLOAD_CMD.format(scene_name, s3_without_cluster))
     # os.system(REMOVE_CMD.format(scene_name))
 
