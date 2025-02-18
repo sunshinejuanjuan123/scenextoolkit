@@ -21,7 +21,7 @@ UPLOAD_CMD = "python3 demo/scripts/upload.py scenextoolkit/config/aoss.conf {0} 
 
 RUN_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
             bash -x run_metric_all_with_config.sh \
-            {0} 2>&1|tee scenextoolkit_logs/metric-{3}.log' \" """
+            {0} 2>&1|tee scenextoolkit_logs/metric-{1}.log' \" """
 
 # REUPLOAD_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
 #                 source /usr/local/lib/miniconda3/bin/activate s3; \
