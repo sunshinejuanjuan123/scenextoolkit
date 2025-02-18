@@ -58,6 +58,9 @@ class WarpedClient(Client):
         """
         Copies a tree from S3 to the local file system.
         """
+        self.aws_sync(src_path, dst_path)
+        return
+
         cluster = src_path.split(":")[0]
 
         # Remove trailing slashes
@@ -74,6 +77,9 @@ class WarpedClient(Client):
         """
         Copies a tree from the local file system to S3.
         """
+        self.aws_sync(src_path, dst_path)
+        return
+
         if not multi_thread:
             for root, dirs, files in os.walk(src_path):
                 for f in files:
@@ -123,19 +129,54 @@ class WarpedClient(Client):
         cmd = prefix_cmd + " s3 sync {0} {1}".format(src_path, dst_path)
         os.system(cmd)
 
+    def aws_copy(self, src_path, dst_path, recursive=False):
+        """
+        Copy a tree between S3 and local file system using the aws cli.
+        """
+        if "s3:" in src_path:
+            cluster = src_path.split(":")[0]
+            src_path = src_path.replace(cluster + ":", "")
+        else:
+            cluster = dst_path.split(":")[0]
+            dst_path = dst_path.replace(cluster + ":", "")
+        prefix_cmd = self.parse_aws_config(cluster)
+        if recursive:
+            recursive_cmd = "--recursive"
+        else:
+            recursive_cmd = ""
+        cmd = prefix_cmd + " s3 cp {0} {1} {2}".format(recursive_cmd, src_path, dst_path)
+        os.system(cmd)
+
+    def aws_remove(self, src_path, recursive=False):
+        """
+        Remove a S3 remote tree using the aws cli.
+        """
+        if "s3:" in src_path:
+            cluster = src_path.split(":")[0]
+            src_path = src_path.replace(cluster + ":", "")
+        prefix_cmd = self.parse_aws_config(cluster)
+        if recursive:
+            recursive_cmd = "--recursive"
+        else:
+            recursive_cmd = ""
+        cmd = prefix_cmd + " s3 rm {0} {1}".format(recursive_cmd, src_path)
+        os.system(cmd)
+
     def parse_aws_config(self, cluster):
         """
         Parse aws credentials from config file
         """
-        if cluster in self.config:
-            print("cluster found")
-        else:
-            print("cluster not found")
+        # if cluster in self.config:
+        #     print("cluster found")
+        # else:
+        #     print("cluster not found")
+        if not cluster in self.config:
+            raise ValueError("Cluster not found in AOSS config file.")
         access_key = self.config[cluster]["access_key"]
         secret_key = self.config[cluster]["secret_key"]
         host_base = self.config[cluster]["host_base"]
 
-        cmd = "AWS_ACCESS_KEY_ID={0} AWS_SECRET_ACCESS_KEY={1} aws --endpoint-url {2} "
+        cmd = "AWS_ACCESS_KEY_ID={0} AWS_SECRET_ACCESS_KEY={1} aws --only-show-errors --endpoint-url {2} "
 
         return cmd.format(access_key, secret_key, host_base)
 
