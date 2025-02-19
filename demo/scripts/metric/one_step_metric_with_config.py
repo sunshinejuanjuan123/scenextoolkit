@@ -23,25 +23,11 @@ RUN_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/d
             bash -x run_metric_all_with_config.sh \
             {0} 2>&1|tee scenextoolkit_logs/metric-{1}.log' \" """
 
-# REUPLOAD_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
-#                 source /usr/local/lib/miniconda3/bin/activate s3; \
-#                 python -m awscli s3 sync /root/code/detr3d/work_dirs/uniscene/{0} \
-#                 {1} --only-show-errors --profile private \
-#                 --endpoint-url=http://aoss-business-v2.st-sh-01.sensecoreapi-oss.cn;' \" """
-
-# REMOVE_CMD = """ssh spetr-docker \" flock /tmp/metric.lock bash -c 'cd /root/code/detr3d; \
-#                 rm -rf /root/code/detr3d/work_dirs/uniscene/{0};' \" """
-
 
 def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue: bool = False, s3_prefix: str = "private_cloud:s3://e2e-metric/full_scene_test"):
 
     if uniscene_root.endswith("/"):
         uniscene_root = uniscene_root[:-1]
-
-    if is_ue:
-        ue_cmd = 'true'
-    else:
-        ue_cmd = 'false'
 
     scene_name = os.path.basename(uniscene_root)
     s3_with_cluster = os.path.join(s3_prefix, scene_name)
@@ -56,7 +42,7 @@ def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue:
         import json
         config = {}
 
-        config["S3Path"] = s3_without_cluster
+        config["S3Path"] = s3_with_cluster
         config["LocalPath"] = os.path.join("/root/code/detr3d/work_dirs/uniscene", scene_name)
         config["is_ue"] = is_ue
         config["timestamp"] = time_string
@@ -66,9 +52,7 @@ def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue:
 
     os.makedirs(os.path.join(uniscene_root, "log"), exist_ok=True)
     os.system(UPLOAD_CMD.format(uniscene_root, s3_with_cluster))
-    os.system(RUN_CMD.format(s3_without_cluster, time_string))
-    # os.system(REUPLOAD_CMD.format(scene_name, s3_without_cluster))
-    # os.system(REMOVE_CMD.format(scene_name))
+    os.system(RUN_CMD.format(s3_with_cluster, time_string))
 
 
 if __name__ == "__main__":

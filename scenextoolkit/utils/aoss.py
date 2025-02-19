@@ -176,7 +176,7 @@ class WarpedClient(Client):
         secret_key = self.config[cluster]["secret_key"]
         host_base = self.config[cluster]["host_base"]
 
-        cmd = "AWS_ACCESS_KEY_ID={0} AWS_SECRET_ACCESS_KEY={1} aws --only-show-errors --endpoint-url {2} "
+        cmd = "AWS_ACCESS_KEY_ID={0} AWS_SECRET_ACCESS_KEY={1} python -m awscli --only-show-errors --endpoint-url {2} "
 
         return cmd.format(access_key, secret_key, host_base)
 
