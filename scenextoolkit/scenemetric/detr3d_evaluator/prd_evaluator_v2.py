@@ -14,14 +14,14 @@ lod_dir = os.path.join(
 sys.path.append(proj_dir)
 sys.path.append(lod_dir)
 
-from nuscenes_eval_core_v2 import NuScenesEval
+from nuscenes_eval_core_v2 import NuScenesEval  # noqa
 
 CLASS_MAPPING = ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'BIKE_BICYCLE', 'PEDESTRIAN']
 # CLASS_MAPPING = ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'PEDESTRIAN', 'PEDESTRIAN']
-CLASS_MAPPING_GT = {'VEHICLE_CAR':'VEHICLE_CAR', 
-'VEHICLE_TRUCK': 'VEHICLE_TRUCK', 
-'BIKE_BICYCLE':'PEDESTRIAN', 
-'PEDESTRIAN': 'PEDESTRIAN'}
+CLASS_MAPPING_GT = {'VEHICLE_CAR': 'VEHICLE_CAR',
+                    'VEHICLE_TRUCK': 'VEHICLE_TRUCK',
+                    'BIKE_BICYCLE': 'PEDESTRIAN',
+                    'PEDESTRIAN': 'PEDESTRIAN'}
 
 SUB_CLASS_MAPPING = {
     0: 'VEHICLE_CAR',
@@ -31,20 +31,20 @@ SUB_CLASS_MAPPING = {
     4: 'VEHICLE_TRUCK',
     5: 'VEHICLE_TRUCK',
     6: 'VEHICLE_TRUCK',
-    7: 'VEHICLE_CAR', # VEHICLE_ADAS_TRICYCLE （无车顶蓬三轮车&人力三轮车等）
-    8: 'VEHICLE_CAR', # VEHICLE_ADAS_CYCLE_CAR （带车顶篷三轮车&快递车等）
-    9: 'VEHICLE_CAR', # VEHICLE_ADAS_OTHERS （其他，特种车辆、异形载重货车）
-    10: 'BIKE_BICYCLE', 
+    7: 'VEHICLE_CAR',  # VEHICLE_ADAS_TRICYCLE （无车顶蓬三轮车&人力三轮车等）
+    8: 'VEHICLE_CAR',  # VEHICLE_ADAS_CYCLE_CAR （带车顶篷三轮车&快递车等）
+    9: 'VEHICLE_CAR',  # VEHICLE_ADAS_OTHERS （其他，特种车辆、异形载重货车）
+    10: 'BIKE_BICYCLE',
     11: 'PEDESTRIAN'
 }
 
-CATEGORY_MAPPING={
+CATEGORY_MAPPING = {
     'MOTOR': 'ignore',
     'ignore': 'ignore',
-    'VEHICLE': 'VEHICLE_CAR', 
-    'VEHICLE_TRUCK': 'VEHICLE_TRUCK', 
-    'BIKE': 'BIKE_BICYCLE', 
-    'BIKE_BIKEBIG': 'BIKE_BICYCLE', 
+    'VEHICLE': 'VEHICLE_CAR',
+    'VEHICLE_TRUCK': 'VEHICLE_TRUCK',
+    'BIKE': 'BIKE_BICYCLE',
+    'BIKE_BIKEBIG': 'BIKE_BICYCLE',
 
     'VEHICLE_CAR': 'VEHICLE_CAR',
     'VEHICLE_SUV': 'VEHICLE_CAR',
@@ -53,18 +53,19 @@ CATEGORY_MAPPING={
     'SMALL_VAN': 'VEHICLE_TRUCK',
     'HUGE_TRUCK': 'VEHICLE_TRUCK',
     'VEHICLE_BUS': 'VEHICLE_TRUCK',
-    'SHEDLESS_TRIKE': 'VEHICLE_CAR', # VEHICLE_ADAS_TRICYCLE （无车顶蓬三轮车&人力三轮车等）
-    'COVERED_TRIKE': 'VEHICLE_CAR', # VEHICLE_ADAS_CYCLE_CAR （带车顶篷三轮车&快递车等）
-    'SPECIAL_VEHICLE': 'VEHICLE_CAR', # VEHICLE_ADAS_OTHERS （其他，特种车辆、异形载重货车）
-    'BIKE_BICYCLE': 'BIKE_BICYCLE', 
+    'SHEDLESS_TRIKE': 'VEHICLE_CAR',  # VEHICLE_ADAS_TRICYCLE （无车顶蓬三轮车&人力三轮车等）
+    'COVERED_TRIKE': 'VEHICLE_CAR',  # VEHICLE_ADAS_CYCLE_CAR （带车顶篷三轮车&快递车等）
+    'SPECIAL_VEHICLE': 'VEHICLE_CAR',  # VEHICLE_ADAS_OTHERS （其他，特种车辆、异形载重货车）
+    'BIKE_BICYCLE': 'BIKE_BICYCLE',
     'PEDESTRIAN': 'PEDESTRIAN'
 }
 
+
 class PRDEvaluator():
 
-    def __init__(self, data_infos, pred, point_cloud_range, 
+    def __init__(self, data_infos, pred, point_cloud_range,
                  save_path='work_dirs/nview', score_threshold=0.0, metric=[],
-                 cls_conf_threshold = 0.3, cls_iou_threshold=0.5, with_velocity=False, class_mapping=None) -> None:
+                 cls_conf_threshold=0.3, cls_iou_threshold=0.5, with_velocity=False, class_mapping=None) -> None:
         self.point_cloud_range = point_cloud_range
         self.score_threshold = score_threshold
         self.gt = data_infos
@@ -77,7 +78,6 @@ class PRDEvaluator():
         self.CLASS_MAPPING = CLASS_MAPPING
         if class_mapping is not None:
             self.CLASS_MAPPING = class_mapping
-
 
     def nusenseeval(self, point_cloud_range, distance_threshold, metric=[]):
         print("point_cloud_range: ", point_cloud_range)
@@ -111,22 +111,22 @@ class PRDEvaluator():
         print('==============================================================')
         # run evaluation
         print("self.point_cloud_range: ", self.point_cloud_range)
-        eval_results={}
-        matched_results=None
-        matched_gt=None
+        eval_results = {}
+        matched_results = None
+        matched_gt = None
         if eval_gop:
             evaluator = NuScenesEval(self.predictions,
                                      self.gts,
                                      'class x y z l w h r score vx vy',
                                      self.save_path,
                                      distance_threshold=0.2,
-                                     classes=['CONE', 'ISOLATION_BARRER','POLE', 
-                                              'BARRIER','TRIANGLE_WARNING','CONSTRUCTION_SIGN',
-                                              'PARKING_LOCK', 'BARRIER_GATE','CART', 'ANIMAL'],
+                                     classes=['CONE', 'ISOLATION_BARRER', 'POLE',
+                                              'BARRIER', 'TRIANGLE_WARNING', 'CONSTRUCTION_SIGN',
+                                              'PARKING_LOCK', 'BARRIER_GATE', 'CART', 'ANIMAL'],
                                      point_cloud_range=self.point_cloud_range)
             eval_results.update(evaluator.get_metric_results())
-            matched_results=eval_results['matched_results']
-            matched_gt=eval_results['matched_gt']
+            matched_results = eval_results['matched_results']
+            matched_gt = eval_results['matched_gt']
         evaluator = NuScenesEval(self.predictions,
                                  self.gts,
                                  'class x y z l w h r score vx vy',
@@ -148,14 +148,14 @@ class PRDEvaluator():
                                  matched_gt=eval_results['matched_gt'])
         eval_results.update(evaluator.get_metric_results())
 
-        #### planning ADE、FDE、MR
+        # planning ADE、FDE、MR
         if self.pred[0].get('pts_bbox', None) is not None:
             tmp_pred = self.pred[0]['pts_bbox']
         else:
             tmp_pred = self.pred[0]
         if 'plan_pos' in tmp_pred:
-            ade,fde = self.compute_ade_fde()   
-            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade,fde))
+            ade, fde = self.compute_ade_fde()
+            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade, fde))
 
         # self.print_table(eval_results)
         # f.close()
@@ -166,12 +166,13 @@ class PRDEvaluator():
         simplified_results = {}
         for single_class in self.CLASS_MAPPING:
             simplified_results.update({
-                single_class : {
-                    key: value 
+                single_class: {
+                    key: value
                     for key, value in eval_results[single_class].items() if isinstance(value, np.ndarray) == False
                 }
             })
         return simplified_results
+
     def evaluate_customize_class(self, evaluate_args=[]):
         """
             evaluate data with customized class
@@ -196,27 +197,27 @@ class PRDEvaluator():
         print('==============================================================')
         # run evaluation
         print("self.point_cloud_range: ", self.point_cloud_range)
-        eval_results={'matched_results':None, 'matched_gt':None}
+        eval_results = {'matched_results': None, 'matched_gt': None}
         for class_group in evaluate_args:
             evaluator = NuScenesEval(self.predictions,
-                                self.gts,
-                                'class x y z l w h r score vx vy',
-                                self.save_path,
-                                distance_threshold=class_group.get('distance_threshold',0.2),
-                                classes=class_group.get('classes',['VEHICLE_CAR', 'VEHICLE_TRUCK']),
-                                point_cloud_range=self.point_cloud_range,
-                                matched_results=eval_results['matched_results'],
-                                matched_gt=eval_results['matched_gt'])
+                                     self.gts,
+                                     'class x y z l w h r score vx vy',
+                                     self.save_path,
+                                     distance_threshold=class_group.get('distance_threshold', 0.2),
+                                     classes=class_group.get('classes', ['VEHICLE_CAR', 'VEHICLE_TRUCK']),
+                                     point_cloud_range=self.point_cloud_range,
+                                     matched_results=eval_results['matched_results'],
+                                     matched_gt=eval_results['matched_gt'])
             eval_results.update(evaluator.get_metric_results())
 
-        #### planning ADE、FDE、MR
+        # planning ADE、FDE、MR
         if self.pred[0].get('pts_bbox', None) is not None:
             tmp_pred = self.pred[0]['pts_bbox']
         else:
             tmp_pred = self.pred[0]
         if 'plan_pos' in tmp_pred:
-            ade,fde = self.compute_ade_fde()   
-            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade,fde))
+            ade, fde = self.compute_ade_fde()
+            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade, fde))
 
         # self.print_table(eval_results)
         # f.close()
@@ -227,13 +228,13 @@ class PRDEvaluator():
         simplified_results = {}
         for single_class in self.CLASS_MAPPING:
             simplified_results.update({
-                single_class : {
-                    key: value 
+                single_class: {
+                    key: value
                     for key, value in eval_results[single_class].items() if isinstance(value, np.ndarray) == False
                 }
             })
         return simplified_results
-    
+
     def evaluate_main_class(self):
         """
             evaluate data with customized class
@@ -241,7 +242,7 @@ class PRDEvaluator():
         """
         gt_save_path = os.path.join(self.save_path, 'gt')
         pred_save_path = os.path.join(self.save_path, 'pred')
-        self.convert_results(gt_save_path, pred_save_path,map2cate=True)
+        self.convert_results(gt_save_path, pred_save_path, map2cate=True)
 
         # temp = sys.stdout
         # save_res_path = os.path.join(self.save_path,'result.txt')
@@ -258,7 +259,7 @@ class PRDEvaluator():
         print('==============================================================')
         # run evaluation
         print("self.point_cloud_range: ", self.point_cloud_range)
-        eval_results={'matched_results':None, 'matched_gt':None}
+        eval_results = {'matched_results': None, 'matched_gt': None}
         evaluator = NuScenesEval(self.predictions,
                                  self.gts,
                                  'class x y z l w h r score vx vy',
@@ -279,16 +280,15 @@ class PRDEvaluator():
                                  matched_gt=eval_results['matched_gt'],
                                  plot=True)
         eval_results.update(evaluator.get_metric_results())
-        
 
-        #### planning ADE、FDE、MR
+        # planning ADE、FDE、MR
         if self.pred[0].get('pts_bbox', None) is not None:
             tmp_pred = self.pred[0]['pts_bbox']
         else:
             tmp_pred = self.pred[0]
         if 'plan_pos' in tmp_pred:
-            ade,fde = self.compute_ade_fde()   
-            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade,fde))
+            ade, fde = self.compute_ade_fde()
+            print('ADE: {:.2f}, FDE: {:.2f}'.format(ade, fde))
 
         # self.print_table(eval_results)
         # f.close()
@@ -297,10 +297,10 @@ class PRDEvaluator():
                                              'eval_results_4cls.json'))
 
         simplified_results = {}
-        for single_class in ['VEHICLE_CAR', 'VEHICLE_TRUCK','BIKE_BICYCLE', 'PEDESTRIAN']:
+        for single_class in ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'BIKE_BICYCLE', 'PEDESTRIAN']:
             simplified_results.update({
-                single_class : {
-                    key: value 
+                single_class: {
+                    key: value
                     for key, value in eval_results[single_class].items() if isinstance(value, np.ndarray) == False
                 }
             })
@@ -342,7 +342,7 @@ class PRDEvaluator():
         # for anno, pred in zip(self.gts_maincls, self.predictions_maincls):
         #     anno['gt_names'] = [CLASS_MAPPING_GT[subtype] for subtype in anno['gt_names']]
         #     anno['gt_labels_3d'] = np.array([MAINCLASS2ID_MAPPING[CLASS_MAPPING_GT[ID2CLASS_MAPPING[subtype_id]]] for subtype_id in anno['gt_labels_3d']])
-        
+
         self.predictions = []
         self.gts = []
 
@@ -428,16 +428,16 @@ class PRDEvaluator():
         all_ade = []
         all_fde = []
         for anno, pred in zip(self.gt['infos'], self.pred):
-            gt_plan_pos = np.array(anno['plan_pos']) # 50,2
-           
+            gt_plan_pos = np.array(anno['plan_pos'])  # 50,2
+
             if pred.get('pts_bbox', None) is not None:
-                pred_plan_pos = pred['pts_bbox']['plan_pos'].numpy() # 50,2
+                pred_plan_pos = pred['pts_bbox']['plan_pos'].numpy()  # 50,2
             else:
                 pred_plan_pos = pred['plan_pos'].numpy()
-            
+
             # ade
             err = pred_plan_pos - gt_plan_pos
-            norm_err = np.linalg.norm(err,axis=1)
+            norm_err = np.linalg.norm(err, axis=1)
             ade = np.mean(norm_err)
             # fde
             fde = norm_err[-1]
@@ -447,7 +447,7 @@ class PRDEvaluator():
         all_ade = sum(all_ade)/len(all_ade)
         all_fde = sum(all_fde)/len(all_fde)
 
-        return all_ade,all_fde
+        return all_ade, all_fde
 
 
 if __name__ == '__main__':
