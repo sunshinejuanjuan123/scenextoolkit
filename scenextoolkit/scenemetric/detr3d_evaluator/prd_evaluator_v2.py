@@ -5,16 +5,17 @@ import argparse
 import copy
 
 import numpy as np
-import mmcv
-from mmcv import Config, DictAction
 
-proj_dir = os.getcwd()
-lod_dir = os.path.join(
-    proj_dir, 'internal_code/custom_eval/3d_lidar_detection_evaluation')
-sys.path.append(proj_dir)
-sys.path.append(lod_dir)
+# import mmcv
+# from mmcv import Config, DictAction
 
-from nuscenes_eval_core_v2 import NuScenesEval  # noqa
+# proj_dir = os.getcwd()
+# lod_dir = os.path.join(
+#     proj_dir, 'internal_code/custom_eval/3d_lidar_detection_evaluation')
+# sys.path.append(proj_dir)
+# sys.path.append(lod_dir)
+
+from nuscenes_eval_core_v2 import NuScenesEval
 
 CLASS_MAPPING = ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'BIKE_BICYCLE', 'PEDESTRIAN']
 # CLASS_MAPPING = ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'PEDESTRIAN', 'PEDESTRIAN']
@@ -160,8 +161,7 @@ class PRDEvaluator():
         # self.print_table(eval_results)
         # f.close()
         # sys.stdout = temp
-        mmcv.dump(eval_results, os.path.join(self.save_path,
-                                             'eval_results.json'))
+        # mmcv.dump(eval_results, os.path.join(self.save_path, 'eval_results.json'))
 
         simplified_results = {}
         for single_class in self.CLASS_MAPPING:
@@ -222,8 +222,7 @@ class PRDEvaluator():
         # self.print_table(eval_results)
         # f.close()
         # sys.stdout = temp
-        mmcv.dump(eval_results, os.path.join(self.save_path,
-                                             'eval_results.json'))
+        # mmcv.dump(eval_results, os.path.join(self.save_path, 'eval_results.json'))
 
         simplified_results = {}
         for single_class in self.CLASS_MAPPING:
@@ -293,8 +292,7 @@ class PRDEvaluator():
         # self.print_table(eval_results)
         # f.close()
         # sys.stdout = temp
-        mmcv.dump(eval_results, os.path.join(self.save_path,
-                                             'eval_results_4cls.json'))
+        # mmcv.dump(eval_results, os.path.join(self.save_path, 'eval_results_4cls.json'))
 
         simplified_results = {}
         for single_class in ['VEHICLE_CAR', 'VEHICLE_TRUCK', 'BIKE_BICYCLE', 'PEDESTRIAN']:
@@ -330,11 +328,11 @@ class PRDEvaluator():
         # self.gts = self.gt
 
         # for anno, pred in zip(self.gt, self.pred['pts_bbox']):
-        #     anno['gt_bboxes_3d'] = anno['gt_bboxes_3d'].tensor.numpy()
+        #     anno['gt_bboxes_3d'] = anno['gt_bboxes_3d']
 
-        #     pred['boxes_3d'] = pred['boxes_3d'].tensor.numpy()
-        #     pred['scores_3d'] = pred['scores_3d'].numpy()
-        #     pred['labels_3d'] = pred['labels_3d'].numpy()
+        #     pred['boxes_3d'] = pred['boxes_3d']
+        #     pred['scores_3d'] = pred['scores_3d']
+        #     pred['labels_3d'] = pred['labels_3d']
 
         # self.predictions_maincls = copy.deepcopy(self.predictions)
         # self.gts_maincls = copy.deepcopy(self.gts)
@@ -351,13 +349,13 @@ class PRDEvaluator():
             gt_velcoties = anno['velocity']
             gt_names = anno['gt_names']
             if pred.get('pts_bbox', None) is not None:
-                pred_bboxes = pred['pts_bbox']['boxes_3d'].tensor.numpy()
-                pred_scores = pred['pts_bbox']['scores_3d'].numpy()
-                pred_labels = pred['pts_bbox']['labels_3d'].numpy()
+                pred_bboxes = pred['pts_bbox']['boxes_3d']
+                pred_scores = pred['pts_bbox']['scores_3d']
+                pred_labels = pred['pts_bbox']['labels_3d']
             else:
-                pred_bboxes = pred['boxes_3d'].tensor.numpy()
-                pred_scores = pred['scores_3d'].numpy()
-                pred_labels = pred['labels_3d'].numpy()
+                pred_bboxes = pred['boxes_3d']
+                pred_scores = pred['scores_3d']
+                pred_labels = pred['labels_3d']
 
             valid_idx = pred_scores >= 0.3
             pred_bboxes = pred_bboxes[valid_idx]
@@ -431,9 +429,9 @@ class PRDEvaluator():
             gt_plan_pos = np.array(anno['plan_pos'])  # 50,2
 
             if pred.get('pts_bbox', None) is not None:
-                pred_plan_pos = pred['pts_bbox']['plan_pos'].numpy()  # 50,2
+                pred_plan_pos = pred['pts_bbox']['plan_pos']  # 50,2
             else:
-                pred_plan_pos = pred['plan_pos'].numpy()
+                pred_plan_pos = pred['plan_pos']
 
             # ade
             err = pred_plan_pos - gt_plan_pos
@@ -450,27 +448,27 @@ class PRDEvaluator():
         return all_ade, all_fde
 
 
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='evaluation')
-    parser.add_argument('--config', help='config file in pickle format')
-    parser.add_argument('--pred', help='output result file in pickle format')
-    parser.add_argument('--eval_only',
-                        action='store_true',
-                        help='only do evaluation')
-    parser.add_argument('--cfg-options',
-                        nargs='+',
-                        action=DictAction,
-                        help='override some settings in the used config')
-    args = parser.parse_args()
+# if __name__ == '__main__':
+#     parser = argparse.ArgumentParser(description='evaluation')
+#     parser.add_argument('--config', help='config file in pickle format')
+#     parser.add_argument('--pred', help='output result file in pickle format')
+#     parser.add_argument('--eval_only',
+#                         action='store_true',
+#                         help='only do evaluation')
+#     parser.add_argument('--cfg-options',
+#                         nargs='+',
+#                         action=DictAction,
+#                         help='override some settings in the used config')
+#     args = parser.parse_args()
 
-    cfg = Config.fromfile(args.config)
-    if args.cfg_options is not None:
-        cfg.merge_from_dict(args.cfg_options)
+#     cfg = Config.fromfile(args.config)
+#     if args.cfg_options is not None:
+#         cfg.merge_from_dict(args.cfg_options)
 
-    pred = args.pred
-    eval_only = args.eval_only
-    internal_evaluator = PRDEvaluator(cfg, pred)
-    if eval_only:
-        internal_evaluator.run_nuscene_evaluation()
-    else:
-        internal_evaluator.evaluate_internal_data()
+#     pred = args.pred
+#     eval_only = args.eval_only
+#     internal_evaluator = PRDEvaluator(cfg, pred)
+#     if eval_only:
+#         internal_evaluator.run_nuscene_evaluation()
+#     else:
+#         internal_evaluator.evaluate_internal_data()
