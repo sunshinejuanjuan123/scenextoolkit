@@ -34,4 +34,5 @@ def parse_detr_mmcv_result(result_path: str, save_path: str = None):
 
 
 if __name__ == "__main__":
-    parse_detr_mmcv_result("results.pkl")
+    import sys
+    parse_detr_mmcv_result(sys.argv[1])
