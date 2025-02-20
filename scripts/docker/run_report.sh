@@ -1,5 +1,5 @@
 S3Path=$1
-$LocalPath=/ws/`basename $S3Path`
+LocalPath=/ws/`basename $S3Path`
 
 source /opt/conda/bin/activate py39
 

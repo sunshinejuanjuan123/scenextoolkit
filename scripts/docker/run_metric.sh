@@ -6,9 +6,15 @@ function get_config () {
 }
 
 get_config
-source /tmp/env_config.sh
+if [ -f "/tmp/env_config.sh" ]; then
+    source /tmp/env_config.sh
+else
+    S3Path=$S3Path
+    LocalPath=/ws/`basename $S3Path`
+    is_ue=false
+fi
 
-infer_test_file=`bash -x $(dirname "$0")/../../demo/docker/run_scenextoolkit.sh $S3Path $LocalPath $is_ue`
+infer_test_file=`bash -x $(dirname "$0")/../../demo/scripts/docker/run_scenextoolkit.sh $S3Path $LocalPath $is_ue`
 
 # test bash demo/docker/run_metric.sh private_cloud:s3://e2e-metric/full_scene_test/2024_12_23_08_43_27_pilotGtParser_full
 # bash demo/docker/run_report.sh
