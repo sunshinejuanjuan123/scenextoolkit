@@ -6,5 +6,6 @@ xdataproto
 xdatalabel
 ultralytics
 logxtoolkit
+click
 
 logxmining @ git+https://robot:t5mz6aZzhVQqD5X-Jsej@gitlab.senseauto.com/flow/logxminingsdk.git@dev
