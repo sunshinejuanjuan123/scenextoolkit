@@ -10,9 +10,8 @@ python $(dirname "$0")/../../demo/scripts/metric/training_result_parser.py \
 # report
 python -m scenextoolkit.scenemetric.report $LocalPath
 
-
 python $(dirname "$0")/../../demo/scripts/data/aoss_cli.py sync $LocalPath $S3Path
 
-if [ $LocalPath != "" ]; then
- rm -rf $LocalPath
-fi
+# if [ $LocalPath != "" ]; then
+#  rm -rf $LocalPath
+# fi
