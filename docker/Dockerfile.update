@@ -1,0 +1,5 @@
+FROM cuda11.8-python3.9-ubuntu18.04-scenex
+WORKDIR /home/scenextoolkit
+USER root
+
+COPY . /home/scenextoolkit

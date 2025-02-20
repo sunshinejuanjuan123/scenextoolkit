@@ -10,7 +10,7 @@ fi
 
 source /opt/conda/bin/activate py39
 
-python demo/scripts/data/aoss_cli.py sync $S3Path $LocalPath 
+python $(dirname "$0")/../../demo/scripts/data/aoss_cli.py sync $S3Path $LocalPath 
 
 python -m scenextoolkit.scenemetric -i $LocalPath -r $ue_2d_arg
 
@@ -23,7 +23,7 @@ else
 fi
 
 
-python demo/scripts/metric/docker_template.py $LocalPath
+python $(dirname "$0")/../../demo/scripts/metric/docker_template.py $LocalPath
 
 # target_infer=projects/configs/infer_configs/`basename $LocalPath`_infer_test.py
 # echo $target_infer
