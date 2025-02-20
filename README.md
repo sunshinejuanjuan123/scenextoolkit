@@ -68,24 +68,17 @@ Table of Contents
 ## 1 安装方式
 
 ```sh
-pip3 install -r requirements.txt
-pip3 install . --no-deps --ignore-installed --force-reinstall
+bash install/install_sdk.sh
 ```
 
 安装 `AOSS` 依赖：
 ```sh
-wget https://quark.aoss.cn-sh-01.sensecoreapi-oss.cn/quarkoss/release/sdk/aoss-python-sdk-2.2.6.tar.gz
-tar -zxvf aoss-python-sdk-2.2.6.tar.gz
-cd aoss-python-sdk-2.2.6
-pip3 install .
+bash install/install_aoss.sh
 ```
 
 安装 `AWSCLI` 依赖：
 ```sh
-wget https://quark.aoss.cn-sh-01.sensecoreapi-oss.cn/quarkoss/release/awscli-1.25.97.tar.gz
-tar -xvf awscli-1.25.97.tar.gz
-cd awscli-1.25.97
-python setup.py install --user
+bash install/install_aws.sh
 ```
 
 ## 2 快速测试

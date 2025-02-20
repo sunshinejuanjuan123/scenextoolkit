@@ -1,0 +1,1 @@
+python3 -c "from ultralytics import YOLO;from scenextoolkit.config.common import CommonSettings;YOLO(CommonSettings.yolo_model_path)"
