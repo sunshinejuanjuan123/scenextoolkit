@@ -1,7 +1,8 @@
 #!/bin/bash
 
+PIP_PATH="${1:-$(which pip3)}"
+
 cd "$(dirname "$0")/.."
 pwd
 
-pip3 install -r requirements.txt
-pip3 install . --no-deps -U
+$PIP_PATH install . --no-deps -U
