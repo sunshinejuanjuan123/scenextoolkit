@@ -66,7 +66,7 @@ def merge_report_in_single_case(uniscene_folder: str, casename: str = None):
 
     metric_folder = os.path.join(uniscene_folder, "metric")
     output_file = os.path.join(metric_folder, "report.csv")
-    output_file2 = os.path.join(MetricSettings.report_path, f"{casename}.csv")
+    # output_file2 = os.path.join(MetricSettings.report_path, f"{casename}.csv")
 
     csv_files = {
         "3D": "ouput_results/eval_results_4cls.csv",
@@ -101,7 +101,7 @@ def merge_report_in_single_case(uniscene_folder: str, casename: str = None):
     # 保存到新的CSV文件
     merged_df.insert(0, "casename", casename)
     merged_df.to_csv(output_file, index=False)
-    merged_df.to_csv(output_file2, index=False)
+    # merged_df.to_csv(output_file2, index=False)
 
     print(f"saved to: {output_file}")
 
