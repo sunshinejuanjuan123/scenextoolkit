@@ -28,7 +28,8 @@ export AWS_ACCESS_KEY_ID=05260C8CACB748E6A359E4440EAFD4F6
 export AWS_SECRET_ACCESS_KEY=84B7ED56C44B4570BF2F9AE86530504D
 export CASENAME=2024_07_07_12_32_45_3DGS_UE
 python -m awscli s3 sync s3://e2e-metric/ue_scene/$CASENAME/ /workspace/$CASENAME/ \
---endpoint-url=http://aoss-business-v2.st-sh-01.sensecoreapi-oss.cn
+--endpoint-url=http://aoss-business-v2.st-sh-01.sensecoreapi-oss.cn \
+--exclude "metric/*"
 ```
 
 ### 2D评测
