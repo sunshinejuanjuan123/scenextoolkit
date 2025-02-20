@@ -68,6 +68,7 @@ Table of Contents
 ## 1 安装方式
 
 ```sh
+bash install/install_deps.sh
 bash install/install_sdk.sh
 ```
 

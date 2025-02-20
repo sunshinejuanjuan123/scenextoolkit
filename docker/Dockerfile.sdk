@@ -1,0 +1,14 @@
+FROM registry.sensetime.com/sensev2x/env:cuda11.8-python3.9-ubuntu18.04
+WORKDIR /home/scenextoolkit
+USER root
+
+
+COPY . /home/scenextoolkit
+    
+RUN bash install/install_aoss.sh /opt/conda/envs/py39/bin/pip
+RUN bash install/install_aws.sh /opt/conda/envs/py39/bin/python
+
+RUN bash install/install_deps.sh /opt/conda/envs/py39/bin/pip
+RUN bash install/install_sdk.sh /opt/conda/envs/py39/bin/pip
+
+RUN bash install/down_yolo_model.sh /opt/conda/envs/py39/bin/python

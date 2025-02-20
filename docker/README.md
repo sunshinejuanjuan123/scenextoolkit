@@ -5,7 +5,11 @@
 ## 构建镜像
 ```sh
 cd docker
-docker build -t cuda11.8-python3.9-ubuntu18.04 .
+docker build -f docker/Dockerfile.basic -t cuda11.8-python3.9-ubuntu18.04 .
+```
+
+```sh
+docker build -f docker/Dockerfile.sdk -t cuda11.8-python3.9-ubuntu18.04-scenex .
 ```
 
 ## 运行镜像
