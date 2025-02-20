@@ -3,11 +3,13 @@
 基础环境镜像构建。
 
 ## 构建镜像
+
+### 基础镜像
 ```sh
-cd docker
 docker build -f docker/Dockerfile.basic -t cuda11.8-python3.9-ubuntu18.04 .
 ```
 
+### 功能镜像
 ```sh
 docker build -f docker/Dockerfile.sdk -t cuda11.8-python3.9-ubuntu18.04-scenex .
 ```
