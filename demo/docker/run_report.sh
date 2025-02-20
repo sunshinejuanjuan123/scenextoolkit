@@ -1,3 +1,11 @@
+S3Path=$1
+
+function get_config () {
+ source /opt/conda/bin/activate py39
+ python demo/scripts/data/aoss_cli.py copy $S3Path/env_config.sh /tmp/env_config.sh 
+}
+
+get_config
 source /tmp/env_config.sh
 
 source /opt/conda/bin/activate py39
