@@ -1,16 +1,23 @@
 
 S3Path=$1
-LocalPath=$2
-is_ue=$3
+LocalPath=/ws/`basename $S3Path`
+
+source /opt/conda/bin/activate py39
+
+python $(dirname "$0")/../../demo/scripts/data/aoss_cli.py sync $S3Path $LocalPath 
+
+if [ -f "$LocalPath/env_config.sh" ]; then
+    source $LocalPath/env_config.sh
+else
+    S3Path=$S3Path
+    LocalPath=/ws/`basename $S3Path`
+    is_ue=false
+fi
 
 ue_2d_arg=""
 if [ "$is_ue" = true ] ; then
     ue_2d_arg="--ue"
 fi
-
-source /opt/conda/bin/activate py39
-
-python $(dirname "$0")/../../demo/scripts/data/aoss_cli.py sync $S3Path $LocalPath 
 
 python -m scenextoolkit.scenemetric -i $LocalPath -r $ue_2d_arg
 
