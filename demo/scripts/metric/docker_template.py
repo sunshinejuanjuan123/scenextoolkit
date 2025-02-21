@@ -7,7 +7,7 @@ def generate_infer_script(uniscene_root: str):
     """Generate the template file for inference"""
 
     srcfile = "test/data/infer_test_template_local.txt"
-    dstfile = os.path.join(uniscene_root, "infer_test.py")
+    dstfile = os.path.join(uniscene_root, "pvbTrain", "infer_test.py")
 
     if uniscene_root.endswith("/"):
         uniscene_root = uniscene_root[:-1]
