@@ -40,7 +40,7 @@ def run_one_case(uniscene_root: str, slice_index: slice = slice(0, None), is_ue:
     s3_without_cluster = ":".join(s3_with_cluster.split(":")[1:])
 
     os.system(UPLOAD_CMD.format(uniscene_root, s3_with_cluster))
-    os.system(RUN_CMD.format(s3_with_cluster, scene_name, ue_cmd))
+    os.system(RUN_CMD.format(s3_without_cluster, scene_name, ue_cmd))
     os.system(REUPLOAD_CMD.format(scene_name, s3_without_cluster))
     os.system(REMOVE_CMD.format(scene_name))
 
