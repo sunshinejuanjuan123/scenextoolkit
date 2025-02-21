@@ -7,6 +7,7 @@
 
 '''
 from scenextoolkit.sceneconverter.papgt2uniscene import convert, download, upload
+from scenextoolkit.config.sceneconverter import update_productline
 
 
 def main():
@@ -17,12 +18,14 @@ def main():
     parser.add_argument('--convert', '-c', action='store_true', help='Convert papgt to uniscenes')
     parser.add_argument('--output', '-o', type=str, default='./', help='Path to save destination')
     parser.add_argument('--input', '-i', type=str, default='./', help='Path to deliver file (in .yaml .json .jsonl)')
-    parser.add_argument('--aoss-config', '-a', type=str, default='~/aoss.conf', help='Path to aoss config file (in .conf)')
+    parser.add_argument('--aoss-config', '-a', type=str, default='scenextoolkit/config/aoss.conf', help='Path to aoss config file (in .conf)')
     parser.add_argument('--multi-thread', '-m', action='store_true', help='Whether to use multi thread')
     parser.add_argument('--s3-path', '-s', type=str, default="", help='Upload converted uniscenes to aoss')
     parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscenes to aoss')
+    parser.add_argument('--productline', '-p', type=str, default="", help='Update productline default、zhiji_papgt、zhiji_papgt_prelabel')
 
     args = parser.parse_args()
+    update_productline(args.productline)
 
     if args.download:
         download(args.input, args.output, args.aoss_config, args.multi_thread)

@@ -1,9 +1,52 @@
 class PapGt2UnisceneConfig:
-    SDC_TRACK_INDEX = 0
-    COORDINATE_SYSTEM = 1  # enu
-    CRS = 1  # GCJ02 tencent map / WGS84 sensetime map --> WGS84
-    AGENT_QUALITY = 3  # High Quality
-    SDC_SHAPE_DIMENSIONS = {"width": 1.842, "length": 4.928, "height": 1.528}
+
+    SDC_TRACK_INDEX: int
+    COORDINATE_SYSTEM: int
+    CRS: int
+    AGENT_QUALITY: int
+    SDC_SHAPE_DIMENSIONS: dict
+    USE_AZIMUTH: bool
+    SPEED_ERR_THRESHOLD: float
+    USE_LOCAL: bool
+    IS_PRELABEL: bool
+
+    @staticmethod
+    def default():
+        PapGt2UnisceneConfig.SDC_TRACK_INDEX = 0
+        PapGt2UnisceneConfig.COORDINATE_SYSTEM = 1  # enu
+        PapGt2UnisceneConfig.CRS = 1  # WGS84
+        PapGt2UnisceneConfig.AGENT_QUALITY = 3  # High Quality
+        PapGt2UnisceneConfig.SDC_SHAPE_DIMENSIONS = {"width": 1.842, "length": 4.928, "height": 1.528}
+        PapGt2UnisceneConfig.USE_AZIMUTH = True
+        PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 1.0
+        PapGt2UnisceneConfig.USE_LOCAL = False
+        PapGt2UnisceneConfig.IS_PRELABEL = False
+
+    @staticmethod
+    def zhiji_papgt():
+        PapGt2UnisceneConfig.default()
+        PapGt2UnisceneConfig.USE_AZIMUTH = False  # yaw不使用航向角
+        PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 9999.0
+        PapGt2UnisceneConfig.USE_LOCAL = True
+
+    @staticmethod
+    def zhiji_papgt_prelabel():
+        PapGt2UnisceneConfig.zhiji_papgt()
+        PapGt2UnisceneConfig.IS_PRELABEL = True
+
+
+def update_productline(productline: str):
+    if productline == "zhiji_papgt":
+        PapGt2UnisceneConfig.zhiji_papgt()
+    elif productline == "zhiji_papgt_prelabel":
+        PapGt2UnisceneConfig.zhiji_papgt_prelabel()
+    elif productline == "":
+        PapGt2UnisceneConfig.default()
+    else:
+        PapGt2UnisceneConfig.default()
+
+
+update_productline("")
 
 
 class NuScenes2UnisceneConfig:

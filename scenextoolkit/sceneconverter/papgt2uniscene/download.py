@@ -18,6 +18,7 @@ from scenextoolkit.utils.file import load_dict_data
 from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv, is_in_sensetime_hdmap_boundary, get_sensetime_hdmap, hdmap_tencent_to_sensetime
 from scenextoolkit.utils.exception import exception_handler
 from scenextoolkit.config.map import delivery_mapping, SenseautoHDMap
+from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
 
 
 def download_parser_data(parser_path: str, save_path: str, client: WarpedClient, download_sensor: bool = False):
@@ -95,6 +96,11 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
         else:
             anno_path = client.fix_prefix(item["anno"])
 
+        if not PapGt2UnisceneConfig.IS_PRELABEL or not "anno_backflow" in item:
+            anno_gt_path = anno_path
+        else:
+            anno_gt_path = client.fix_prefix(item["meta_json"].replace("meta.json", "meta_pvb_post_process.jsonl"))
+
         parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
         parser_name = parser_s3Path.split("/")[-1]
         localPath = os.path.join(save_path, parser_name)
@@ -114,7 +120,7 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
         download_parser_data(parser_s3Path, os.path.join(localPath, "pilotGtParser"), client, False)
 
         # 2 下载标注数据
-        client.download_file(anno_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
+        client.download_file(anno_gt_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
 
         # 3 下载pvb传感器数据
         client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
