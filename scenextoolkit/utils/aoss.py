@@ -180,6 +180,23 @@ class WarpedClient(Client):
 
         return cmd.format(access_key, secret_key, host_base)
 
+    def get_ads_addr(self, src_path):
+        if "s3:" in src_path:
+            cluster = src_path.split(":")[0]
+            src_path = src_path.replace(cluster + ":", "")
+            bucket = src_path.split("/")[2]
+            relative = src_path.split(bucket + "/")[1]
+
+            access_key = self.config[cluster]["access_key"]
+            secret_key = self.config[cluster]["secret_key"]
+            host_base = self.config[cluster]["host_base"].split("http://")[1]
+
+            ads_addr = "s3://{ak}:{sk}@{bucket}.{host}/{relative}"
+
+            return ads_addr.format(ak=access_key, sk=secret_key, host=host_base, bucket=bucket, relative=relative)
+        else:
+            return src_path
+
 
 if __name__ == "__main__":
     """
