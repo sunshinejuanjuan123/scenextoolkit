@@ -8,8 +8,7 @@ X-Auth-User: {"userName": "admin", "IsSystem": true}
 
 {
   "config": {
-    "ann_file": "private_cloud:s3://e2e-metric/ue_scene/2024_07_05_14_59_49_3DGS_UE/pvbTrain/index/ann_paths.json",
-    "flag_file": "private_cloud:s3://e2e-metric/ue_scene/2024_07_05_14_59_49_3DGS_UE/pvbTrain/index/flags.json"
+    "dataset": "private_cloud:s3://e2e-metric/GT/zhiji_500/2024-12-25-08-31-30_pilotGtParser"
   },
   "priority": 0,
   "description": "test"
@@ -20,9 +19,9 @@ GET {{host}}/v1/tasks?&page.page=1&page.page_size=10
 X-Auth-User: {"userName": "admin", "IsSystem": true}
 
 ### 获取任务详情
-GET {{host}}/v1/tasks/19
+GET {{host}}/v1/tasks/27
 X-Auth-User: {"userName": "admin", "IsSystem": true}
 
 ### 获取任务结果
-GET {{host}}/v1/tasks/19/result-address
+GET {{host}}/v1/tasks/27/result-address
 X-Auth-User: {"userName": "admin", "IsSystem": true}
