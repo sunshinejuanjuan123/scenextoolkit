@@ -24,6 +24,7 @@ import simcipy
 import math
 
 from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
+from scenextoolkit.utils.miner import generate_e2e_uniscene
 
 CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',
              'left_rear_camera', 'right_rear_camera']
@@ -151,7 +152,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
             # qpainter = QtGui.QPainter(self.centralwidget)
             # qpainter.drawImage(qlabel.rect(), self.img_mapping[self.replay_imgs[interval][cam_name]])
         screenshot = self.grab()
-        screenshot.save("./demo_video/" + f"{self.count:05d}.png")
+        screenshot.save("./demo/video/" + f"{self.count:05d}.png")
         self.count += 1
 
     def set_lcd(self, interval):
@@ -214,6 +215,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
 
     def get_logcase_path(self):
         fileName = QFileDialog.getExistingDirectory(self, "QFileDialog.getOpenFileName()", ".", QFileDialog.ShowDirsOnly)
+        generate_e2e_uniscene(fileName)
         if fileName:
             self.TextBrowserCurrentCase.setText(fileName)
             self.current_case_root = fileName
@@ -227,7 +229,10 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         self.load_control()
 
         hdmap = os.path.join(self.current_case_root, "pilotGtParser", "clip_hdmap.json")
-        default_args = ['--openxfile', self.current_case, '--egotype', 'CONST_SPEED', '--mapfile', hdmap]
+        default_args = ['--openxfile', self.current_case,
+                        '--egotype', 'CONST_SPEED',
+                        '--mapfile', hdmap,
+                        "--detectorminfailurelevel", "3"]
 
         sys.argv = self.argv + default_args
 
