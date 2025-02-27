@@ -110,8 +110,8 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
 
     return {
         "timestamp": ego.get("timestamp", 0),
-        "center_x": x+x_offset,
-        "center_y": y+y_offset,
+        "center_x": x_offset,
+        "center_y": y_offset,
         "center_z": ego["ego_position"]["z"] + dvert + half_height,
         "length": 4.928,
         "width": 1.842,
@@ -134,7 +134,7 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
         },
         "heading_from_ego": 0,
         "pvb_attributes": "{}",
-        # "quaternion": ego["ego_orientation"]
+        "quaternion": ego["ego_orientation"]
     }
 
 
