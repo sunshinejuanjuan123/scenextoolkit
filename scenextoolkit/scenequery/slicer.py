@@ -37,3 +37,12 @@ def uniscene_proto_slicer(input_file, slice_index=slice(0, 200)):
     output_file = os.path.splitext(input_file)[0] + ".json"
     with open(output_file, 'w') as f:
         json.dump(data, f)
+
+
+if __name__ == '__main__':
+    import sys
+    if len(sys.argv) < 3:
+        print("Usage: {} input_file [slice_index]".format(sys.argv[0]))
+        exit()
+    else:
+        uniscene_proto_slicer(sys.argv[1], slice(int(sys.argv[2]), None if len(sys.argv) < 4 else int(sys.argv[3])))
