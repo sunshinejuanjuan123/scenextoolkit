@@ -27,7 +27,7 @@ from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
 from scenextoolkit.utils.miner import generate_e2e_uniscene
 
 CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',
-             'left_rear_camera', 'right_rear_camera']
+             'left_rear_camera', 'right_rear_camera', 'center_camera_fov120',]
 
 
 def onStop(self, ):
@@ -215,7 +215,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
 
     def get_logcase_path(self):
         fileName = QFileDialog.getExistingDirectory(self, "QFileDialog.getOpenFileName()", ".", QFileDialog.ShowDirsOnly)
-        generate_e2e_uniscene(fileName)
+        generate_e2e_uniscene(fileName) if self.check_openx_need_update(fileName) else None
         if fileName:
             self.TextBrowserCurrentCase.setText(fileName)
             self.current_case_root = fileName
@@ -249,13 +249,36 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         self.player.app = None
         self.sub_window = self.player.window
         self.sub_window.setParent(self.centralwidget)
-        self.sub_window.setGeometry(280, 20, 720, 460)
+        self.sub_window.setGeometry(280, 20, 720, 463)
         self.sub_window.show()
+
+    def check_openx_need_update(self, uniscene_root):
+        if uniscene_root is None:
+            return False
+        proto_time = os.path.getmtime(os.path.join(uniscene_root, "plannerGt/unisceneproto.json"))
+        openx_time = os.path.getmtime(os.path.join(uniscene_root, "simOpenx/agent_list.json"))
+        return proto_time > openx_time
 
 
 if __name__ == "__main__":
 
-    app = QApplication(sys.argv)
-    my_mainwindow = MyMainWindow(app)
-    my_mainwindow.show()  # 这里只是显示了主窗口
+    if len(sys.argv) == 2:
+        fileName = sys.argv[1]
+        sys.argv = sys.argv[:1]
+        app = QApplication(sys.argv)
+        my_mainwindow = MyMainWindow(app)
+        my_mainwindow.show()  # 这里只是显示了主窗口
+        print(sys.argv)
+        generate_e2e_uniscene(fileName) if my_mainwindow.check_openx_need_update(fileName) else None
+        if fileName:
+            my_mainwindow.TextBrowserCurrentCase.setText(fileName)
+            my_mainwindow.current_case_root = fileName
+            my_mainwindow.current_case = os.path.join(fileName, "simOpenx")
+        from PySide2.QtTest import QTest
+        QTest.mouseClick(my_mainwindow.BtnPlay, Qt.LeftButton)
+    else:
+        app = QApplication(sys.argv)
+        my_mainwindow = MyMainWindow(app)
+        my_mainwindow.show()  # 这里只是显示了主窗口
+
     sys.exit(app.exec_())
