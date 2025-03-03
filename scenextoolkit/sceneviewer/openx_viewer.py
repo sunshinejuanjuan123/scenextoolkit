@@ -1,3 +1,12 @@
+#!/usr/bin/python3
+# -*- coding:utf-8 -*-
+"""
+@Author:
+@Date:
+@Desc: 
+"""
+
+import re
 import sys
 from PySide2.QtWidgets import QApplication, QMainWindow, QMessageBox, QVBoxLayout, QWidget, QHBoxLayout, QFileDialog
 from PySide2.QtCore import *
@@ -27,7 +36,21 @@ from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
 from scenextoolkit.utils.miner import generate_e2e_uniscene
 
 CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',
-             'left_rear_camera', 'right_rear_camera', 'center_camera_fov120',]
+             'left_rear_camera', 'right_rear_camera', 'center_camera_fov120', ]
+
+
+# ANSI 颜色映射表
+ANSI_COLOR_MAP = {
+    "30": "black",
+    "31": "red",
+    "32": "green",
+    "33": "yellow",
+    "34": "blue",
+    "35": "magenta",
+    "36": "cyan",
+    "37": "white",
+    "90": "gray"
+}
 
 
 def onStop(self, ):
@@ -48,6 +71,25 @@ def onStop(self, ):
 PySide2Player.onStop = onStop
 
 
+def ansi_to_html(text: str):
+    """将 ANSI 颜色代码转换为 HTML 颜色标签"""
+    # 匹配 ANSI 颜色代码，如 \x1b[34m
+    ansi_escape = re.compile(r'\x1b\[(\d+)m')
+
+    def replace_color(match):
+        code = match.group(1)
+        color = ANSI_COLOR_MAP.get(code, "white")  # 默认黑色
+        return f'<span style="color:{color};">'
+
+    # 1. 替换 ANSI 颜色代码为 HTML `<span>` 标签
+    text = ansi_escape.sub(replace_color, text)
+
+    # 2. 关闭颜色 `<span>`（ANSI 的 `\x1b[0m` 代表重置颜色）
+    text = text.replace("\x1b[0m", "</span>")
+
+    return text
+
+
 class Captured(object):
 
     def __init__(self, parent=None) -> None:
@@ -56,7 +98,7 @@ class Captured(object):
 
     def write(self, line):
         self.terminal.write(line)
-        self.parent.TextBrowserConsoleOutput.append(line)
+        self.parent.TextBrowserConsoleOutput.append(ansi_to_html(line))
 
     def flush(self):
         pass
