@@ -143,7 +143,7 @@ python -m scenextoolkit.sceneconverter.papgt2uniscene --input "test/data/2024-12
 
 必要时:
 * 通过 `--multi-thread, -m` 开启多进程。
-* 通过 `-aoss-config, -a scenextoolkit/config/aoss.conf` 指定 `AOSS` 配置文件。
+* 通过 `--aoss-config, -a scenextoolkit/config/aoss.conf` 指定 `AOSS` 配置文件。
 * 通过 `--upload, -u` 和 `--s3-path private_cloud:s3://e2e-metric/[path]/` 将转换数据上传 `AOSS`.
 
 ### Nuscenes2Uniscene
