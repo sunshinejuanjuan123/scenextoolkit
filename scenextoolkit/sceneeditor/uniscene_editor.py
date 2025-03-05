@@ -26,7 +26,11 @@ class UnisceneEditor:
 
         self.max_agent_id = max([track["object_id"] for track in self.uniscene["tracks"]])
 
-    def add_agent_from_ego(self, dlon_func: Callable = None, dlat_func: Callable = None):
+    def add_agent_from_ego(self,
+                           dlon_func: Callable = None,
+                           dlat_func: Callable = None,
+                           dyaw_func: Callable = None
+                           ):
         self.max_agent_id += 1
         track = {
             "object_id": self.max_agent_id,
@@ -53,7 +57,12 @@ class UnisceneEditor:
             else:
                 dlat = 0
 
-            agent = generate_agent_from_ego(ego_status, dlon=dlon, dlat=dlat)
+            if dyaw_func is not None:
+                dyaw = dyaw_func(idx)
+            else:
+                dyaw = 0
+
+            agent = generate_agent_from_ego(ego_status, dlon=dlon, dlat=dlat, dyaw=dyaw)
             track["object_states"].append(agent)
 
         track["destination"]["x"] = agent["center_x"]
@@ -100,7 +109,7 @@ def offset_position(x, y, yaw, p, q):
     return x_new, y_new
 
 
-def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
+def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
     x = ego["ego_position"]["x"]
     y = ego["ego_position"]["y"]
     yaw = quaternion_to_yaw(ego["ego_orientation"])
@@ -116,7 +125,7 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
         "length": 4.928,
         "width": 1.842,
         "height": 1.528,
-        "heading": yaw,
+        "heading": yaw+dyaw,
         "velocity_x": ego["ego_velocity"]["x"],
         "velocity_y": ego["ego_velocity"]["y"],
         "acceleration_x": 0,
@@ -132,7 +141,7 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
             "y": 0.0,
             "z": 0.0
         },
-        "heading_from_ego": 0,
+        "heading_from_ego": dyaw,
         "pvb_attributes": "{}",
         "quaternion": ego["ego_orientation"]
     }
@@ -140,17 +149,16 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0) -> dict:
 
 def test_add_cutin():
     uniscene_path = "/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json"
-
-    def dlon_func_cutin(idx):
-        return min(idx + 10, 50)
-
-    def dlat_func_cutin(idx):
-        if idx <= 30:
-            return 4
-        return max(4 - (idx-30)/10, 0)
+    uniscene_path = "/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto.json"
 
     editor = UnisceneEditor(uniscene_path)
-    editor.add_agent_from_ego(dlon_func=dlon_func_cutin, dlat_func=dlat_func_cutin)
+
+    from scenextoolkit.sceneeditor.trajectory import dlon_func_cutin_tanh, dlat_func_cutin_tanh, dyaw_func_cutin_tanh
+
+    editor.add_agent_from_ego(dlon_func=dlon_func_cutin_tanh, dlat_func=dlat_func_cutin_tanh, dyaw_func=dyaw_func_cutin_tanh)
+    editor.add_agent_from_ego(dlon_func=lambda x:  min(x*5, 120), dlat_func=lambda x: -4)
+    editor.add_agent_from_ego(dlon_func=lambda x:  80, dlat_func=lambda x: 4)
+
     editor.save()
 
 

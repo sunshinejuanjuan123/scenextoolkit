@@ -83,9 +83,9 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     m = cm.ScalarMappable(norm=norm, cmap=cmap)
     distances = np.linalg.norm(np.array(pcd.points), axis=1)[indicate1][indicate2]
 
-    pcd2d_color = m.to_rgba(distances)
-    for point, color in zip(pcd2d, pcd2d_color):
-        cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=1)
+    # pcd2d_color = m.to_rgba(distances)
+    # for point, color in zip(pcd2d, pcd2d_color):
+    #     cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=1)
 
     # 遍历每个对象并绘制边界框
     for obj_id, obj in scenario.get_tracks_by_time(timestamp).items():
@@ -163,6 +163,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
 if __name__ == '__main__':
 
-    data_path = '/data/pvbconverter_18/2024_07_07_15_16_52_j6eGtParser/plannerGt/unisceneproto.json'
-    camera_name = 'center_camera_fov120'
+    data_path = '/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto_modify.json'
+    data_path = '/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto_modify.json'
+    camera_name = 'center_camera_fov30'
     main(data_path, camera_name, index=None, interval=100)
