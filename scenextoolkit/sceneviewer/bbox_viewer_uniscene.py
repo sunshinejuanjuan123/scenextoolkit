@@ -58,7 +58,10 @@ def is_within_image(points_2d, image_width, image_height):
                   (0 <= points_2d[:, 1]) & (points_2d[:, 1] < image_height))
 
 
-def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder, plot_lidar: bool = True):
+def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder,
+                      plot_lidar: bool = True,
+                      show_id: bool = True
+                      ):
 
     # ========== CAMERA ==========
     camera = cameras.get_camera_by_name(camera_name)
@@ -117,10 +120,12 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
             [0, 1, 2, 3, 0, 1, 2, 3, 4, 5, 6, 7],
             [1, 2, 3, 0, 4, 5, 6, 7, 5, 6, 7, 4]
         ):
-            bounding_lines.append((tuple(points_2d[i]), tuple(points_2d[j])))
+            bounding_lines.append((tuple(points_2d[i]), tuple(points_2d[j]), obj_id))
 
-    for start_, end_ in bounding_lines:
+    for start_, end_, obj_id in bounding_lines:
         cv2.line(image, start_, end_, (0, 255, 0), 2)
+        if show_id:
+            cv2.putText(image, str(obj_id), (start_[0], start_[1]), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 5)
 
     # 缩小图像尺寸到原来的50%
     # image = cv2.resize(image, (image_width // 2, image_height // 2))
@@ -128,7 +133,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     return image
 
 
-def main(data_path: str, camera_name: str, index: int = None, interval: int = 100, plot_lidar: bool = True):
+def main(data_path: str, camera_name: str, index: int = None, interval: int = 100, plot_lidar: bool = True, show_id: bool = True):
     # 加载 JSON 文件
 
     data_folder = os.path.dirname(os.path.dirname(data_path))
@@ -148,7 +153,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
     for timestamp in datas["timestamps_seconds"]:
 
-        image = process_one_frame(timestamp, cameras, images, scenario, camera_name, data_folder, plot_lidar=plot_lidar)
+        image = process_one_frame(timestamp, cameras, images, scenario, camera_name, data_folder, plot_lidar=plot_lidar, show_id=show_id)
         cv2.imshow("3D Bounding Boxes", image)  # 显示图像
 
         if start:
@@ -165,6 +170,6 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 if __name__ == '__main__':
 
     data_path = '/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto_modify.json'
-    data_path = '/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto_modify.json'
-    camera_name = 'center_camera_fov30'
-    main(data_path, camera_name, index=None, interval=100, plot_lidar=True)
+    # data_path = '/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto_modify.json'
+    camera_name = 'center_camera_fov120'
+    main(data_path, camera_name, index=None, interval=100, plot_lidar=False, show_id=False)
