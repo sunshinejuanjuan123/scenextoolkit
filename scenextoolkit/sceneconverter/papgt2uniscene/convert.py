@@ -194,7 +194,11 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
             data_dict["tracks"][obj["id"]] = {"object_id": obj["id"], "object_states": [],
                                               "object_type": pvb_label_to_type(object_type).value,
                                               "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
-                                              "roads_on_route": []
+                                              "roads_on_route": [],
+                                              "pvb_label": object_type,
+                                              "obj_color_name": "UNKNOWN",
+                                              "obj_color_hex": "UNKNOWN",
+                                              "obj_asset": "UNKNOWN",
                                               }
 
         px, py, pz, l, w, h, er, ep, ey = obj["bbox3d"]
@@ -329,7 +333,11 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
                     "object_id": sdc_track_index,
                     "object_type": 1, "object_states": [],
                     "agent_quality": PapGt2UnisceneConfig.AGENT_QUALITY,
-                    "roads_on_route": []
+                    "roads_on_route": [],
+                    "pvb_label": PapGt2UnisceneConfig.EGO_PVB_LABEL,
+                    "obj_color_name": "UNKNOWN",
+                    "obj_color_hex": "UNKNOWN",
+                    "obj_asset": "UNKNOWN",
                 }
             # per frame_data 更新
             data_dict["timestamps_seconds"].append(timestamp_uni)

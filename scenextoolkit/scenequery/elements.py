@@ -5,6 +5,15 @@
 @Date: 2025/01/14 11:24:15
 @Desc:
 
+Uniscene Coordinate Define:
+    X-axis: Pointing towards the front of the vehicle
+    Y-axis: Left of the vehicle is positive
+    Z-axis: Above the vehicle is positive
+    Z
+    |   Y
+    |  /
+    | /
+    |/_____ X
 '''
 
 import json
@@ -12,6 +21,7 @@ import numpy as np
 import typing
 
 from scipy.spatial.transform import Rotation as R
+import webcolors
 
 
 def list3d_to_point(point: typing.List[float]) -> typing.Dict[str, float]:
@@ -26,6 +36,36 @@ def point_to_list3d(point: typing.Dict[str, float]) -> typing.List[float]:
     将numpy数组转换为3D点
     """
     return [point['x'], point['y'], point['z']]
+
+
+def rgb_to_hex(rgb_tuple):
+    return webcolors.rgb_to_hex(rgb_tuple)
+
+
+def hex_to_color_name_closest(hex_color):
+
+    if not hex_color.startswith('#'):
+        return "UNKNOWN"
+
+    try:
+        return webcolors.hex_to_name(hex_color)
+    except ValueError:
+        # Convert hex to RGB
+        rgb_color = webcolors.hex_to_rgb(hex_color)
+        # Find the closest color
+        min_colors = {}
+        for name, rgb in webcolors._definitions._CSS3_NAMES_TO_HEX.items():
+            r_c, g_c, b_c = webcolors.hex_to_rgb(rgb)
+            min_colors[(r_c, g_c, b_c)] = name
+        closest = min(min_colors.keys(), key=lambda c: (c[0] - rgb_color[0]) ** 2 + (c[1] - rgb_color[1]) ** 2 + (c[2] - rgb_color[2]) ** 2)
+        return min_colors[closest]
+
+
+def color_name_to_hex(color_name):
+    try:
+        return webcolors.name_to_hex(color_name)
+    except ValueError:
+        return "UNKNOWN"
 
 
 class BaseElement:
@@ -523,6 +563,9 @@ class Track(BaseElement):
         self._vehicle_light_statu = -1
         self._vehicle_door_statu = -1
         self.ego_track: Track = None
+        self._pvb_label: str = ""
+        self._color_hex: str = ""
+        self._obj_model: str = ""
 
     @staticmethod
     def from_pvbgt(object_id, object_type, state):
@@ -541,6 +584,9 @@ class Track(BaseElement):
         track._roads_on_route = proto_info['roads_on_route'] if 'roads_on_route' in proto_info else None
         track._vehicle_light_statu = proto_info['vehicle_light_status'] if 'vehicle_light_status' in proto_info else None
         track._vehicle_door_statu = proto_info['vehicle_door_status'] if 'vehicle_door_status' in proto_info else None
+        track._pvb_label = proto_info['pvb_label'] if 'pvb_label' in proto_info else "UNKNOWN"
+        track._color_hex = proto_info['color_hex'] if 'color_hex' in proto_info else "UNKNOWN"
+        track._obj_model = proto_info['obj_model'] if 'obj_model' in proto_info else "UNKNOWN"
         return track
 
     def get_proto_info(self):
@@ -558,6 +604,14 @@ class Track(BaseElement):
             track['vehicle_light_status'] = self._vehicle_light_statu
         if self._vehicle_door_statu is not None:
             track['vehicle_door_status'] = self._vehicle_door_statu
+        if self._pvb_label != "UNKNOWN":
+            track['pvb_label'] = self._pvb_label
+        if self._color_hex != "UNKNOWN":
+            track['color_hex'] = self._color_hex
+        if self._color_hex != "UNKNOWN":
+            track['color_hex'] = self.color_name
+        if self._obj_model != "UNKNOWN":
+            track['obj_model'] = self._obj_model
         return track
 
     def get_object_status_by_timestamp(self, timestamp):
@@ -570,6 +624,14 @@ class Track(BaseElement):
     @property
     def timestamps(self) -> typing.List[float]:
         return sorted(list(self._object_states_by_frame.keys()))
+
+    @property
+    def color_name(self) -> str:
+        return hex_to_color_name_closest(self._color_hex)
+
+    @property
+    def color_hex(self) -> str:
+        return self._color_hex
 
 
 class Scenario(BaseElement):

@@ -9,6 +9,7 @@ class PapGt2UnisceneConfig:
     SPEED_ERR_THRESHOLD: float
     USE_LOCAL: bool
     IS_PRELABEL: bool
+    EGO_PVB_LABEL: str
 
     @staticmethod
     def default():
@@ -21,6 +22,7 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 1.0
         PapGt2UnisceneConfig.USE_LOCAL = False
         PapGt2UnisceneConfig.IS_PRELABEL = False
+        PapGt2UnisceneConfig.EGO_PVB_LABEL = "VEHICLE_CAR"
 
     @staticmethod
     def zhiji_papgt():
