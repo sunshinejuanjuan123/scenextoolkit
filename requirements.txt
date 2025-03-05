@@ -7,5 +7,6 @@ xdatalabel
 ultralytics
 logxtoolkit
 click
+webcolors
 
 logxmining @ git+https://robot:t5mz6aZzhVQqD5X-Jsej@gitlab.senseauto.com/flow/logxminingsdk.git@dev
