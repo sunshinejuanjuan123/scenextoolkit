@@ -73,6 +73,39 @@ class UnisceneEditor:
 
         logger.info("add agent {}".format(self.max_agent_id))
 
+    def modify_agent(self,
+                     agent_id: int,
+                     dlon_func: Callable = None,
+                     dlat_func: Callable = None,
+                     dyaw_func: Callable = None
+                     ):
+        agent_idx = None
+
+        for i, agent in enumerate(self.uniscene["tracks"]):
+            if agent["object_id"] == agent_id:
+                agent_idx = i
+
+        if agent_idx is None:
+            return
+
+        for idx, track in enumerate(self.uniscene["tracks"][agent_idx]["object_states"]):
+            if dlon_func is not None:
+                dlon = dlon_func(idx)
+            else:
+                dlon = 0
+
+            if dlat_func is not None:
+                dlat = dlat_func(idx)
+            else:
+                dlat = 0
+
+            if dyaw_func is not None:
+                dyaw = dyaw_func(idx)
+            else:
+                dyaw = 0
+
+            modify_agent_track(self.uniscene["tracks"][agent_idx]["object_states"][idx], dlon=dlon, dlat=dlat, dyaw=dyaw)
+
     def save(self, save_path: str = None, indent=None, separators=(',', ':')):
         if save_path is None:
             save_path = os.path.join(os.path.dirname(self.uniscene_path), "unisceneproto_modify.json")
@@ -147,6 +180,25 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
     }
 
 
+def modify_agent_track(agent: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
+    x = agent["center_x"]
+    y = agent["center_y"]
+    yaw = agent["heading"]
+    x_offset, y_offset = offset_position(x, y, yaw, dlon, dlat)
+
+    agent["center_x"] += x_offset
+    agent["center_y"] += y_offset
+    agent["center_z"] += dvert
+    agent["heading"] += dyaw
+
+    agent["position_from_ego"]["x"] += dlon
+    agent["position_from_ego"]["y"] += dlat
+    agent["position_from_ego"]["z"] += dvert
+
+    agent["heading_from_ego"] += dyaw
+    agent.pop("quaternion")
+
+
 def test_add_cutin():
     uniscene_path = "/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json"
     uniscene_path = "/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto.json"
@@ -162,5 +214,28 @@ def test_add_cutin():
     editor.save()
 
 
+def test_modify_cutin():
+    uniscene_path = "/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json"
+
+    editor = UnisceneEditor(uniscene_path)
+
+    def dlat_func_cutin(idx):
+        MAX_OFFSET = 3
+        if idx <= 20:
+            return 0
+        if idx <= 40:
+            return min((idx - 20) / 5, MAX_OFFSET)
+        if idx <= 60:
+            return MAX_OFFSET
+        if idx <= 100:
+            return min(4 - (idx - 60) / 10, MAX_OFFSET)
+        return 0
+
+    editor.modify_agent(3, dlat_func=dlat_func_cutin)
+
+    editor.save()
+
+
 if __name__ == "__main__":
-    test_add_cutin()
+    # test_add_cutin()
+    test_modify_cutin()
