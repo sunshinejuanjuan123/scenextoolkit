@@ -58,7 +58,7 @@ def is_within_image(points_2d, image_width, image_height):
                   (0 <= points_2d[:, 1]) & (points_2d[:, 1] < image_height))
 
 
-def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder):
+def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenario: ScenarioObj, camera_name: str, data_folder, plot_lidar: bool = True):
 
     # ========== CAMERA ==========
     camera = cameras.get_camera_by_name(camera_name)
@@ -83,9 +83,10 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     m = cm.ScalarMappable(norm=norm, cmap=cmap)
     distances = np.linalg.norm(np.array(pcd.points), axis=1)[indicate1][indicate2]
 
-    # pcd2d_color = m.to_rgba(distances)
-    # for point, color in zip(pcd2d, pcd2d_color):
-    #     cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=1)
+    if plot_lidar:
+        pcd2d_color = m.to_rgba(distances)
+        for point, color in zip(pcd2d, pcd2d_color):
+            cv2.circle(image, tuple(point.astype(int)), 1, color=tuple(color[:3] * 255), thickness=1)
 
     # 遍历每个对象并绘制边界框
     for obj_id, obj in scenario.get_tracks_by_time(timestamp).items():
@@ -127,7 +128,7 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
     return image
 
 
-def main(data_path: str, camera_name: str, index: int = None, interval: int = 100):
+def main(data_path: str, camera_name: str, index: int = None, interval: int = 100, plot_lidar: bool = True):
     # 加载 JSON 文件
 
     data_folder = os.path.dirname(os.path.dirname(data_path))
@@ -147,7 +148,7 @@ def main(data_path: str, camera_name: str, index: int = None, interval: int = 10
 
     for timestamp in datas["timestamps_seconds"]:
 
-        image = process_one_frame(timestamp, cameras, images, scenario, camera_name, data_folder)
+        image = process_one_frame(timestamp, cameras, images, scenario, camera_name, data_folder, plot_lidar=plot_lidar)
         cv2.imshow("3D Bounding Boxes", image)  # 显示图像
 
         if start:
@@ -166,4 +167,4 @@ if __name__ == '__main__':
     data_path = '/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto_modify.json'
     data_path = '/data/e2e/pvb18/2024_07_05_15_01_19_pilotGtParser/plannerGt/unisceneproto_modify.json'
     camera_name = 'center_camera_fov30'
-    main(data_path, camera_name, index=None, interval=100)
+    main(data_path, camera_name, index=None, interval=100, plot_lidar=True)
