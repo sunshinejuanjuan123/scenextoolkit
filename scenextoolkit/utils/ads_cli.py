@@ -8,12 +8,13 @@
 Create a python cli for aoss access
 
 '''
+
 import os
 import click
 
 from scenextoolkit.utils.aoss import WarpedClient
 
-ADS_PATH = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/ads-cli"
+ADS_PATH = "ads-cli"
 
 
 @click.group()
