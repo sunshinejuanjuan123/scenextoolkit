@@ -138,8 +138,13 @@ sudo senseauto-pkm map_sync
 可以使用Logxtoolkit -d 命令来可视化uniscene_proto.json文件。
 
 ```bash
- python -m scenextoolkit.sceneconverter.papgt2uniscene -i "test/pvbjsonl/新腾讯地图_安亭路口 copy.jsonl" -o /data/pvbconverter_all/ -a ../aoss.conf -c -d -u -m -s private_cloud:s3://e2e-metric/unisceneGt/ -p papgt_zhiji
+python -m scenextoolkit.sceneconverter.papgt2uniscene --input "test/data/2024-12-25-08-31-30_pilotGtParser.json" --output /data/zhiji/ --convert --download --productline zhiji_papgt
 ```
+
+必要时:
+* 通过 `--multi-thread, -m` 开启多进程。
+* 通过 `-aoss-config, -a scenextoolkit/config/aoss.conf` 指定 `AOSS` 配置文件。
+* 通过 `--upload, -u` 和 `--s3-path private_cloud:s3://e2e-metric/[path]/` 将转换数据上传 `AOSS`.
 
 ### Nuscenes2Uniscene
 <span style="color:green;">[TBD]</span> 开源数据接入
@@ -179,10 +184,16 @@ python -m scenextoolkit.scenemetric -i {scene_root} -r
 
 #### 3D Metric
 使用车端Detr3d检测3D bbox，输出为csv文件及视频。
+
 ```bash
 # 转换并上传评测数据
 python -m scenextoolkit.scenemetric -i {scene_root} -d -m -s private_cloud:s3://e2e-metric/unisceneGt/ue12_20 -u
+```
 
+提交任务使用 `scenextoolkit/demo/scripts/metric/server.http`, 以下已弃用。
+
+
+```bash
 # 提交评测任务
 ssh spetr-docker bash -c '; cd /root/code/detr3d; source /usr/local/lib/miniconda3/bin/activate spider; sh run.sh projects/configs/infer_configs/infer_test.py'
 
