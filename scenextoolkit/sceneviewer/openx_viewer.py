@@ -302,7 +302,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         return proto_time > openx_time
 
 
-if __name__ == "__main__":
+def main():
 
     if len(sys.argv) == 2:
         fileName = sys.argv[1]
@@ -324,3 +324,7 @@ if __name__ == "__main__":
         my_mainwindow.show()  # 这里只是显示了主窗口
 
     sys.exit(app.exec_())
+
+
+if __name__ == "__main__":
+    main()
