@@ -1,2 +1,3 @@
 include scenextoolkit/scenemetric/model/twinlitenet/best.pth
 include scenextoolkit/config/aoss.conf
+include scenextoolkit/scenedata/HDMap_SHLG_V643_bounday.geojson
