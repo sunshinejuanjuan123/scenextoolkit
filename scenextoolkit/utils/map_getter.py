@@ -46,7 +46,7 @@ def get_csv_boundary(input_csv, to_GCJ=False):
     return lon_min, lat_min, lon_max, lat_max
 
 
-def get_tencent_hdmap(lon_min, lat_min, lon_max, lat_max, lon_offset=0.001, lat_offset=0.001, dst_path="/data/clip_hdmap.json"):
+def get_tencent_hdmap(lon_min, lat_min, lon_max, lat_max, lon_offset=0.002, lat_offset=0.002, dst_path="/data/clip_hdmap.json"):
     enu_orgcoord = (lon_min + lon_max) / 2, (lat_min + lat_max) / 2
     rect_geocoords = lon_min - lon_offset, lat_min - lat_offset, lon_max + lon_offset, lat_max + lat_offset
 
@@ -108,7 +108,7 @@ def is_in_sensetime_hdmap_boundary(input_csv):
 is_in_sensetime_hdmap_boundary.checker = HDMapBoundaryChecker(SenseautoHDMap.boundary_path)
 
 
-def get_sensetime_hdmap(input_csv, lon_offset=0.001, lat_offset=0.001, dst_path="/data/clip_hdmap.json"):
+def get_sensetime_hdmap(input_csv, lon_offset=0.002, lat_offset=0.002, dst_path="/data/clip_hdmap.json"):
 
     lon_min, lat_min, lon_max, lat_max = get_csv_boundary(input_csv, False)
 
