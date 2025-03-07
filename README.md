@@ -230,3 +230,15 @@ python -m scenextoolkit.scenemetric.report
 
 ### Q: `torch` 等是否依赖特定版本？
 - 暂无特殊依赖，根据系统实际环境安装。
+
+### Q: SceneX GUI 不显示图片？
+- 尝试降级 `pillow` 10.x -> 9.x，如 `pip install pillow==9.5.0`。
+
+### Q: RuntimeWarning: networkx backend defined more than once: nx-loopback
+- 尝试降级 `networkx` 3.x -> 2.x，如 `pip install "networkx<3.0"`。
+
+### Q: `botocore` 相关属性错误？
+- 尝试更新，如 `pip3 install botocore==1.33.13 boto3==1.33.13`
+
+### Q: `MapX`/`LogX` 相关属性错误？
+- 通常为安装 MIL 时安装了低版本 `mapxtoolkit`，尝试更新 `pip3 install mapxtoolkit --no-deps -U -i https://repo.sensetime.com/repository/pypi/simple/`。
