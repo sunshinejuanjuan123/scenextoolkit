@@ -55,7 +55,7 @@ def nuscenes_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     # 相机外参使用自车坐标系而不是相机坐标系
     data_dict["cameras"] = []
     for i, (cam_name, cam_info) in enumerate(frame_data["cams"].items()):
-        print(os.path.join(pvb_path, cam_info["data_path"].replace('/data/sets/nuscenes', '').lstrip('/')))
+        #print(os.path.join(pvb_path, cam_info["data_path"].replace('/data/sets/nuscenes', '').lstrip('/')))
         camera = Camera.from_nuscenes(i, cam_name, cam_info,0,0)  
         Camera.from_proto_info(camera.get_proto_info())
         # img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
@@ -108,7 +108,7 @@ def nuscenes_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni
     # update ego信息
     ego_frame = {}
     ego_frame["ego_position"] = list_to_point(frame_data["ego2global_translation"])
-    ego_frame["ego_velocity"] =np.zeros(3)
+    ego_frame["ego_velocity"] =list_to_point(np.zeros(3))
     ego_frame["ego_acceleration"] = list_to_point(np.zeros(3))
     ego_frame["timestamp"] = timestamp_uni
     ego_frame["gps_position"] = {
@@ -118,7 +118,7 @@ def nuscenes_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni
     }
     ego_frame["ego_orientation"] = list_to_quaternion(frame_data["ego2global_rotation"])
     data_dict["ego_status"].append(ego_frame)
-    print(data_dict["ego_status"])
+    #print(data_dict["ego_status"])
     ego_position = frame_data["ego2global_translation"]
     ego_velocity = np.zeros(3)
     ego_quaternion = frame_data["ego2global_rotation"]
@@ -241,6 +241,10 @@ def nuscenes2uniscene_onecase(root_path, src_path):
 
     init = False
     anno_gts = load_json(anno_path)
+    # 提取 timestamp 值
+    # timestamps = [item["timestamp"] for item in anno_gts]
+
+    # print(timestamps)
 
     for frame_data in anno_gts:
         timestamp_uni = int(frame_data["timestamp"] / 1e6)
@@ -268,6 +272,7 @@ def nuscenes2uniscene_onecase(root_path, src_path):
         if cam["camera_name"] == "center_camera_fov30":
             new_cam = copy.deepcopy(cam)
             new_cam["camera_name"] =  "center_camera_fov120"
+            new_cam["camera_id"] = 6
     data_dict["cameras"].append(new_cam)
 
     data_dict["sdc_track_index"] = data_dict["tracks"][0]["object_id"]
@@ -275,6 +280,49 @@ def nuscenes2uniscene_onecase(root_path, src_path):
     os.makedirs(os.path.join(root_path, "plannerGt"), exist_ok=True)
     json.dump(data_dict, open(save_path, 'w'))
 
+def modify_filename(filename):
+    """
+    将文件名修改为仅保留最后的时间戳部分
+    """
+    # 分割文件名，获取最后的时间戳部分
+    new_filename = filename.split('__')[-1]
+    return new_filename
+
+import open3d as o3d
+import numpy as np
+
+
+def convert_bin_to_pcd(bin_file, pcd_file):
+    """
+    将 .pcd.bin 文件转换为 .pcd 文件
+    """
+    # 读取 .bin 文件
+    point_cloud = np.fromfile(bin_file, dtype=np.float32).reshape(-1, 5)
+    points = point_cloud[:, :3]  # 取 x, y, z
+        # 将点云从左手系转换为右手系
+    points = (np.array([[0, 1, 0], [-1, 0, 0], [0, 0, 1]]) @ points.T).T
+    # 创建点云对象
+    pcd = o3d.geometry.PointCloud()
+    pcd.points = o3d.utility.Vector3dVector(points)
+    
+    
+    # 保存为 .pcd 文件
+    o3d.io.write_point_cloud(pcd_file, pcd)
+    
+
+
+def file_path_replace(path_name,path_mapping,name_mapping):
+    for key,value in path_mapping.items():
+        if key in path_name:
+            path_name = path_name.replace(key,value)
+            break
+    for key,value in name_mapping.items():
+        if key in path_name:
+            path_name = path_name.replace(key,value)
+            break
+    return path_name
+import json
+from collections import OrderedDict
 
 if __name__ == '__main__':
 
@@ -290,24 +338,102 @@ if __name__ == '__main__':
     # 遍历每个子目录或文件
     for case in os.listdir(uniscene_root):
         nuscenes2uniscene_onecase(os.path.join(uniscene_root, case), nuscene_root)
-        # 目标路径是 uniscenes 目录下相应的子目录
-        destination_path = os.path.join(uniscene_root, case)
-        
-        # 如果目标路径不存在，创建目标路径
-        if not os.path.exists(destination_path):
-            os.makedirs(destination_path)
-        
-        # 如果源路径是目录，递归复制目录及其内容
-        if os.path.isdir(nuscene_root):
-            # 使用 shutil.copytree 复制整个目录
-            shutil.copytree(nuscene_root, destination_path, dirs_exist_ok=True)
-        elif os.path.isfile(nuscene_root):
-            # 如果是文件，直接复制
-            shutil.copy(nuscene_root, destination_path)
-
-        print(f"Copied {nuscene_root} to {destination_path}")
 
     print("File copy process completed.")
 
+    file_name_mappint = OrderedDict()
+    path_mapping = OrderedDict()
 
+    # 复制原始camera和lidar文件夹到pvBGt文件夹，并转换文件格式
+
+
+    camera_name_mapping = OrderedDict([
+        ("CAM_FRONT_LEFT", "left_front_camera"),
+        ("CAM_FRONT_RIGHT", "right_front_camera"),
+        ("CAM_FRONT", "center_camera_fov30"),
+        ("CAM_BACK_LEFT", "left_rear_camera"),
+        ("CAM_BACK_RIGHT", "right_rear_camera"),
+        ("CAM_BACK", "rear_camera")
+    ])    
+    for case in os.listdir(uniscene_root):
+        destination_path = os.path.join(uniscene_root, case)
+        pvb_path = os.path.join(destination_path, "pvbGt")
+        if not os.path.exists(pvb_path):
+            os.makedirs(pvb_path)
+        cameras_path = os.path.join(pvb_path, "cameras")
+        lidar_path = os.path.join(pvb_path, "lidar")
+        if not os.path.exists(cameras_path):
+            os.makedirs(cameras_path)
+        if not os.path.exists(lidar_path):
+            os.makedirs(lidar_path)
+        
+        ori_path = os.path.join(nuscene_root,"samples")
+        for key,value in camera_name_mapping.items():
+            cam_path = os.path.join(ori_path, key)
+            new_path = os.path.join(cameras_path, value)
+            shutil.copytree(cam_path, new_path, dirs_exist_ok=True)
+            ori_p = os.path.join("samples", key)
+            new_p = os.path.join("pvbGt", "cameras", value)
+            path_mapping[ori_p] = new_p
+        
+        
+        
+        ori_lidar_path = os.path.join(ori_path, "LIDAR_TOP")
+        shutil.copytree(ori_lidar_path, lidar_path,dirs_exist_ok=True)
+        ori_lidar_p = os.path.join("samples", "LIDAR_TOP")
+        lidar_p = os.path.join("pvbGt", "lidar")
+        path_mapping[ori_lidar_p] = lidar_p
+
+        print("File copy process completed.")
+
+
+        #修改照片文件名称为原名称的时间戳部分
+        for key,value in camera_name_mapping.items():
+            cam_path = os.path.join(cameras_path, value)
+            for picture in os.listdir(cam_path):
+                new_filename = modify_filename(picture)
+                file_name_mappint[picture] = new_filename
+                old_file_path = os.path.join(cam_path, picture)
+                new_file_path = os.path.join(cam_path, new_filename)
+                os.rename(old_file_path, new_file_path)
+                #(f"Renamed {old_file_path} to {new_file_path}")
+
+            #复制fov30的照片到fov120的文件夹
+            if 'center_camera_fov30' in cam_path:
+                shutil.copytree(cam_path, cam_path.replace('center_camera_fov30','center_camera_fov120'), dirs_exist_ok=True)
+
+
+        for bin_file in os.listdir(lidar_path):
+            # 将 .pcd.bin 文件转换为 .pcd 文件
+            pcd_file = bin_file.replace('.bin','')
+            if pcd_file!=bin_file:
+                new_pcd_name = modify_filename(pcd_file)
+                file_name_mappint[bin_file] = new_pcd_name
+                convert_bin_to_pcd(os.path.join(lidar_path, bin_file), os.path.join(lidar_path, new_pcd_name))
+                #print(f"Converted {bin_file} to {new_pcd_name}")
+                # 删掉多余的.bin文件
+                os.remove(os.path.join(lidar_path, bin_file))
+            #print(f"Removed {bin_file}")
+        
+
+        
+        uniscene_json_file = os.path.join(destination_path, 'plannerGt', 'unisceneproto.json')
+        # 读取 uniscene_json_file 文件
+        json_dict = json.load(open(uniscene_json_file, 'r'))
+        # 将json文件中的所有路径名替换成新的路径名
+        for index_1,frame_data in  enumerate(json_dict['sensor_frames']):
+            for index_2,cam_data in enumerate(frame_data['camera_data']):
+                ori_file_path = cam_data['file_path']
+                new_file_path = file_path_replace(ori_file_path,path_mapping,file_name_mappint)
+                json_dict['sensor_frames'][index_1]['camera_data'][index_2]['file_path'] = new_file_path
+                if json_dict['sensor_frames'][index_1]['camera_data'][index_2]['camera']['camera_name'] == "center_camera_fov120":
+                    json_dict['sensor_frames'][index_1]['camera_data'][index_2]['camera']['camera_id'] = 6
+                    json_dict['sensor_frames'][index_1]['camera_data'][index_2]['sensor_id'] = 6
+                    json_dict['sensor_frames'][index_1]['camera_data'][index_2]['file_path'] = new_file_path.replace('center_camera_fov30','center_camera_fov120')
+            for index_3,lid_data in enumerate(frame_data['lidar_data']):
+                ori_file_path = lid_data['file_path']
+                new_file_path = file_path_replace(ori_file_path,path_mapping,file_name_mappint)
+                json_dict['sensor_frames'][index_1]['lidar_data'][index_3]['file_path'] = new_file_path
+        # 保存修改后的json文件
+        json.dump(json_dict, open(uniscene_json_file, 'w'))
 
