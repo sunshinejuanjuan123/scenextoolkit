@@ -59,7 +59,7 @@ def get_yaw_from_azimuth(azimuth):
 
 def is_daytime(filename: str) -> Union[None, bool]:
     # 使用正则表达式解析日期和时间部分
-    match = re.match(r"(\d{4})_(\d{2})_(\d{2})_(\d{2})_(\d{2})_(\d{2})", filename)
+    match = re.match(r"(\d{4})[\_\-](\d{2})[\_\-](\d{2})[\_\-](\d{2})[\_\-](\d{2})[\_\-](\d{2})", filename)
 
     if not match:
         return None

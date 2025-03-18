@@ -13,6 +13,7 @@ import shutil
 
 import json
 
+from scenextoolkit.utils.time import is_daytime
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
 from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv, is_in_sensetime_hdmap_boundary, get_sensetime_hdmap, hdmap_tencent_to_sensetime
@@ -106,6 +107,9 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
         localPath = os.path.join(save_path, parser_name)
         pvbLocalPath = os.path.join(localPath, "pvbGt")
 
+        if PapGt2UnisceneConfig.DAYTIME_ONLY and not is_daytime(parser_name) == True:
+            raise ValueError("Only convert Day time data")
+
         os.makedirs(localPath, exist_ok=True)
         with open(os.path.join(localPath, "data-src.json"), "w") as f:
             json.dump(item, f)
@@ -170,7 +174,7 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
         import multiprocessing as mp
         from tqdm import tqdm
 
-        pool = mp.Pool(16)
+        pool = mp.Pool(8)
         for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
                                             [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
                         total=len(yaml_dict), desc='Downloading files'):

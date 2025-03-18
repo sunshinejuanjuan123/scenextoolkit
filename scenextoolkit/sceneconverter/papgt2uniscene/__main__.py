@@ -30,7 +30,7 @@ def main():
                         help='e.g. daytime')
 
     args = parser.parse_args()
-    update_productline(args.productline)
+    update_productline(args.productline, args.scenario_filter)
 
     if args.download:
         download(args.input, args.output, args.aoss_config, args.multi_thread)

@@ -10,6 +10,7 @@ class PapGt2UnisceneConfig:
     USE_LOCAL: bool
     IS_PRELABEL: bool
     EGO_PVB_LABEL: str
+    DAYTIME_ONLY: bool
 
     @staticmethod
     def default():
@@ -23,6 +24,7 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.USE_LOCAL = False
         PapGt2UnisceneConfig.IS_PRELABEL = False
         PapGt2UnisceneConfig.EGO_PVB_LABEL = "VEHICLE_CAR"
+        PapGt2UnisceneConfig.DAYTIME_ONLY = False
 
     @staticmethod
     def zhiji_papgt():
@@ -37,7 +39,7 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.IS_PRELABEL = True
 
 
-def update_productline(productline: str):
+def update_productline(productline: str, filters=[]):
     if productline == "zhiji_papgt":
         PapGt2UnisceneConfig.zhiji_papgt()
     elif productline == "zhiji_papgt_prelabel":
@@ -46,6 +48,9 @@ def update_productline(productline: str):
         PapGt2UnisceneConfig.default()
     else:
         PapGt2UnisceneConfig.default()
+
+    if "daytime" in filters:
+        PapGt2UnisceneConfig.DAYTIME_ONLY = True
 
 
 update_productline("")
