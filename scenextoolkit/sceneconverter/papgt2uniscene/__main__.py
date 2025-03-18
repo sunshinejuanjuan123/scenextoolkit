@@ -26,6 +26,8 @@ def main():
     parser.add_argument('--productline', '-p', type=str, default="",
                         help='Update productline default、zhiji_papgt、zhiji_papgt_prelabel',
                         choices=["", "default", "zhiji_papgt", "zhiji_papgt_prelabel"])
+    parser.add_argument('--scenario-filter', '-sf', type=str, nargs='+', action='store', required=False, default=[],
+                        help='e.g. daytime')
 
     args = parser.parse_args()
     update_productline(args.productline)
