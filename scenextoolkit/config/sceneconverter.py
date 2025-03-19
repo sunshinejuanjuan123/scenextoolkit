@@ -8,7 +8,7 @@ class PapGt2UnisceneConfig:
     USE_AZIMUTH: bool
     SPEED_ERR_THRESHOLD: float
     USE_LOCAL: bool
-    IS_PRELABEL: bool
+    IS_PRELABEL: int
     EGO_PVB_LABEL: str
     DAYTIME_ONLY: bool
 
@@ -22,7 +22,7 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.USE_AZIMUTH = True
         PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 1.0
         PapGt2UnisceneConfig.USE_LOCAL = False
-        PapGt2UnisceneConfig.IS_PRELABEL = False
+        PapGt2UnisceneConfig.IS_PRELABEL = 0
         PapGt2UnisceneConfig.EGO_PVB_LABEL = "VEHICLE_CAR"
         PapGt2UnisceneConfig.DAYTIME_ONLY = False
 
@@ -35,8 +35,15 @@ class PapGt2UnisceneConfig:
 
     @staticmethod
     def zhiji_papgt_prelabel():
+        # zhiji_200(362)
         PapGt2UnisceneConfig.zhiji_papgt()
-        PapGt2UnisceneConfig.IS_PRELABEL = True
+        PapGt2UnisceneConfig.IS_PRELABEL = 1
+
+    @staticmethod
+    def zhiji_papgt_prelabel_old():
+        # zhiji_500
+        PapGt2UnisceneConfig.zhiji_papgt()
+        PapGt2UnisceneConfig.IS_PRELABEL = 2
 
 
 def update_productline(productline: str, filters=[]):
@@ -44,6 +51,8 @@ def update_productline(productline: str, filters=[]):
         PapGt2UnisceneConfig.zhiji_papgt()
     elif productline == "zhiji_papgt_prelabel":
         PapGt2UnisceneConfig.zhiji_papgt_prelabel()
+    elif productline == "zhiji_papgt_prelabel_old":
+        PapGt2UnisceneConfig.zhiji_papgt_prelabel_old()
     elif productline == "":
         PapGt2UnisceneConfig.default()
     else:

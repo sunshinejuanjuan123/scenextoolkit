@@ -93,7 +93,7 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
 
         if PapGt2UnisceneConfig.IS_PRELABEL:
-            cam_info["data_path"] = os.path.join(cam_info["data_path"].split("/")[-3:])
+            cam_info["data_path"] = os.path.join(*cam_info["data_path"].split("/")[-3:])
 
         folder = "/".join(os.path.join(pvb_path, cam_info["data_path"]).split("/")[:-1])
 
@@ -126,7 +126,7 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
         cam_obj = Camera.from_pvbgt(data_dict["cameras"][cam]["camera_id"], cam, frame_data["sensors"]["cameras"][cam],
                                     data_dict["cameras"][cam]["width"], data_dict["cameras"][cam]["height"])
         if PapGt2UnisceneConfig.IS_PRELABEL:
-            frame_data["sensors"]["cameras"][cam]["data_path"] = os.path.join(frame_data["sensors"]["cameras"][cam]["data_path"].split("/")[-3:])
+            frame_data["sensors"]["cameras"][cam]["data_path"] = os.path.join(*frame_data["sensors"]["cameras"][cam]["data_path"].split("/")[-3:])
 
         sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"],
                                             "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"]),
@@ -134,7 +134,7 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
     sensor_frame["lidar_data"] = []
     for lidar in frame_data["sensors"]["lidar"].keys():
         if PapGt2UnisceneConfig.IS_PRELABEL:
-            frame_data["sensors"]["lidar"][lidar]["data_path"] = os.path.join(frame_data["sensors"]["lidar"][lidar]["data_path"].split("/")[-3:])
+            frame_data["sensors"]["lidar"][lidar]["data_path"] = os.path.join(*frame_data["sensors"]["lidar"][lidar]["data_path"].split("/")[-3:])
 
         sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"],
                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["lidar"][lidar]["data_path"])})

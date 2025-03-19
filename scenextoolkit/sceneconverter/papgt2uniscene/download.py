@@ -89,20 +89,26 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
     :return:
     """
     try:
-        datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
-            item["meta_json"].replace("meta.json", "data-tag.json"))))
 
         if "refine_anno" in item:
             anno_path = client.fix_prefix(item["refine_anno"])
         else:
             anno_path = client.fix_prefix(item["anno"])
 
-        if not PapGt2UnisceneConfig.IS_PRELABEL or not "anno_backflow" in item:
+        if not PapGt2UnisceneConfig.IS_PRELABEL == 2 or not "anno_backflow" in item:
             anno_gt_path = anno_path
         else:
             anno_gt_path = client.fix_prefix(item["meta_json"].replace("meta.json", "meta_pvb_post_process.jsonl"))
 
-        parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+        if not PapGt2UnisceneConfig.IS_PRELABEL == 1:
+            datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
+                item["meta_json"].replace("meta.json", "data-tag.json"))))
+            parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+        else:
+            datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(item["meta_json"])))
+            parser_s3Path = client.fix_prefix(datatag_json["data_parsed"])
+            anno_path = os.path.join(parser_s3Path, "dummyfile.txt")
+
         parser_name = parser_s3Path.split("/")[-1]
         localPath = os.path.join(save_path, parser_name)
         pvbLocalPath = os.path.join(localPath, "pvbGt")
@@ -127,18 +133,30 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
         client.download_file(anno_gt_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
 
         # 3 下载pvb传感器数据
-        client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
-        if download_sensor:
-            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
-                                     os.path.join(localPath, "pvbGt", "cameras"))
-            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
-                                     os.path.join(localPath, "pvbGt", "lidar"))
+        if not PapGt2UnisceneConfig.IS_PRELABEL == 1:
+            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
+            if download_sensor:
+                client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
+                                         os.path.join(localPath, "pvbGt", "cameras"))
+                client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
+                                         os.path.join(localPath, "pvbGt", "lidar"))
+            else:
+                for cam in client.list(os.path.join(os.path.dirname(anno_path), "cameras")):
+                    client.download_first_object(os.path.join(os.path.dirname(anno_path), "cameras", cam),
+                                                 os.path.join(localPath, "pvbGt", "cameras", cam))
         else:
-            for cam in client.list(os.path.join(os.path.dirname(anno_path), "cameras")):
-                client.download_first_object(os.path.join(os.path.dirname(anno_path), "cameras", cam),
-                                             os.path.join(localPath, "pvbGt", "cameras", cam))
+            client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
+            if download_sensor:
+                client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "camera"),
+                                         os.path.join(localPath, "pvbGt", "camera"))
+                client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
+                                         os.path.join(localPath, "pvbGt", "lidar"))
+            else:
+                for cam in client.list(os.path.join(os.path.dirname(anno_path), "camera")):
+                    client.download_first_object(os.path.join(os.path.dirname(anno_path), "camera", cam),
+                                                 os.path.join(localPath, "pvbGt", "camera", cam))
     except Exception as e:
-        print("Processing Error")
+        print("Processing Error", e)
         cmd = "rm -rf %s" % localPath
         print(cmd)
         os.system("rm -rf %s" % localPath)
@@ -169,14 +187,14 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
     yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
         for item in yaml_dict:
-            download_papgt_data(item, save_path, client, True)
+            download_papgt_data(item, save_path, client, False)
     else:
         import multiprocessing as mp
         from tqdm import tqdm
 
         pool = mp.Pool(8)
         for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
-                                            [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
+                                            [(clip_data, save_path, client, False) for clip_data in yaml_dict]),
                         total=len(yaml_dict), desc='Downloading files'):
             pass
         pool.close()

@@ -34,7 +34,7 @@ class WarpedClient(Client):
         """
         return StringIO(self.get(s3_path).decode('utf-8'))
 
-    def fix_prefix(self, s3_path, prefix=None):
+    def fix_prefix(self, s3_path: str, prefix=None):
         """
         Use ad_system_common as the default prefix for S3 paths
         if not already specified.
@@ -51,6 +51,7 @@ class WarpedClient(Client):
             s3_path = s3_path.replace(s3_path.split(":")[0] + ":", prefix)
 
         s3_path = s3_path.replace("{", "").replace("}", "")
+        s3_path = s3_path.rstrip("/")
 
         return s3_path
 
@@ -103,13 +104,15 @@ class WarpedClient(Client):
 
             pool.starmap(self.upload_file, tqdm(args, total=len(args), desc="Uploading files to S3"))
 
-    def download_first_object(self, src_path, dst_path):
+    def download_first_object(self, src_path, dst_path, filter=[".jpg", ".png"]):
         """
         Downloads the first object in an S3 tree and returns it as a StringIO object.
         """
         cluster = src_path.split(":")[0]
         for k, v in self.get_file_iterator(src_path):
             s3_file_path = "{}:s3://{}".format(cluster, k)
+            if not any(s3_file_path.endswith(f) for f in filter):
+                continue
             local_path = s3_file_path.split(src_path)[1][1:]
             os.makedirs(os.path.dirname(os.path.join(dst_path, local_path)), exist_ok=True)
             self.download_file(s3_file_path, os.path.join(dst_path, local_path))
