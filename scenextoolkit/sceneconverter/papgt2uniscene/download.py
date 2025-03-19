@@ -187,14 +187,14 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
     yaml_dict = load_dict_data(yaml_path)
     if not use_multithread:
         for item in yaml_dict:
-            download_papgt_data(item, save_path, client, False)
+            download_papgt_data(item, save_path, client, True)
     else:
         import multiprocessing as mp
         from tqdm import tqdm
 
         pool = mp.Pool(8)
         for res in tqdm(pool.imap_unordered(download_papgt_data_muti,
-                                            [(clip_data, save_path, client, False) for clip_data in yaml_dict]),
+                                            [(clip_data, save_path, client, True) for clip_data in yaml_dict]),
                         total=len(yaml_dict), desc='Downloading files'):
             pass
         pool.close()
