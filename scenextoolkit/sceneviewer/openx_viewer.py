@@ -34,6 +34,7 @@ import math
 
 from scenextoolkit.sceneviewer.gui_assets.mil_hmi import Ui_MainWindow
 from scenextoolkit.utils.miner import generate_e2e_uniscene
+from scenextoolkit.scenequery.elements import SensorFrames, Cameras
 
 CAM_NAMES = ['center_camera_fov30', 'right_front_camera', 'left_front_camera', 'rear_camera',
              'left_rear_camera', 'right_rear_camera', 'center_camera_fov120', ]
@@ -113,29 +114,30 @@ class ImageLoader(QThread):
         super(ImageLoader, self).__init__(parent)
 
     def run(self):
-        replay_path = os.path.join(self.current_case_root, "pvbGt", "cameras")
+        # replay_path = os.path.join(self.current_case_root, "pvbGt", "cameras")
+        uniscene_proto_file = os.path.join(self.current_case_root, "plannerGt/unisceneproto.json")
+        with open(uniscene_proto_file, "r") as f:
+            uniscene_proto = json.load(f)
 
         img_list = []
         self.img_mapping = {}
 
-        for cam_name in CAM_NAMES:
-            for interval, file_name in enumerate(sorted(os.listdir(os.path.join(replay_path, cam_name)))):
-                if not file_name.endswith(".jpg"):
+        sensor_frames = SensorFrames.from_proto_info(uniscene_proto["sensor_frames"])
+        cameras = Cameras.from_proto_info(uniscene_proto["cameras"])
+
+        for interval, timestamp in enumerate(sensor_frames.timestamps):
+            for cam in cameras.get_cameras():
+                if not cam.name in CAM_NAMES:
                     continue
                 if not interval in self.replay_imgs:
                     self.replay_imgs[interval] = {}
-                if not cam_name in self.replay_imgs[interval]:
-                    self.replay_imgs[interval][cam_name] = os.path.join(replay_path, cam_name, file_name)
-                    img_list.append(os.path.join(replay_path, cam_name, file_name))
-
-        rearranged_imgs = []
-        frames = len(img_list) // len(CAM_NAMES)
-        for i in range(frames):
-            rearranged_imgs += img_list[i::frames]
+                img_path = os.path.join(self.current_case_root, sensor_frames.get_image_by_id_and_timestamp(cam.id, timestamp))
+                self.replay_imgs[interval][cam.name] = img_path
+                img_list.append(img_path)
 
         pool = mp.Pool()
-        for res in tqdm(pool.imap_unordered(MyMainWindow.load_img, rearranged_imgs),
-                        total=len(rearranged_imgs), desc='Processing imgs'):
+        for res in tqdm(pool.imap_unordered(MyMainWindow.load_img, img_list),
+                        total=len(img_list), desc='Processing imgs'):
             path, img = res
             qimg = toqimage(img)
             self.img_mapping[path] = QtGui.QPixmap.fromImage(qimg).scaledToWidth(250)
