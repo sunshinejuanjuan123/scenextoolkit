@@ -36,6 +36,24 @@ def get_beijing_mstimestamp_from_gpsstr(time_str):
     return timestamp_ms
 
 
+def get_gpsstr_from_mstimestamp(timestamp):
+    """从北京时间戳转换到 GPS 时间字符串
+    输入为ms
+    格式: 2024-01-29-15-25-45-900
+    """
+    # 定义北京时区
+    beijing_tz = timezone(timedelta(hours=8))
+
+    # 将时间戳转换为 datetime 对象，并设置时区为北京时区
+
+    dt = datetime.fromtimestamp(timestamp / 1e3, tz=beijing_tz)
+
+    # 格式化为指定的字符串格式
+    formatted_dt = dt.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3]  # 去掉最后三位微秒
+
+    return formatted_dt
+
+
 def get_datetime_from_mstimestamp(timestamp):
     """从北京时间戳转换到 datetime
     输入为ms
