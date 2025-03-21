@@ -25,22 +25,24 @@ def cli():
 @cli.command()
 @click.argument('src')
 @click.argument('dst')
-def copy(src, dst):
+@click.option('--extra')
+def copy(src, dst, extra=""):
     client = WarpedClient()
     src = client.get_ads_addr(src)
     dst = client.get_ads_addr(dst)
-    cmd = "{CLI} --https cp {src} {dst}".format(CLI=ADS_PATH, src=src, dst=dst)
+    cmd = "{CLI} --https cp {src} {dst} {extra}".format(CLI=ADS_PATH, src=src, dst=dst, extra=extra)
     os.system(cmd)
 
 
 @cli.command()
 @click.argument('src')
 @click.argument('dst')
-def sync(src, dst):
+@click.option('--extra')
+def sync(src, dst, extra=""):
     client = WarpedClient()
     src = client.get_ads_addr(src)
     dst = client.get_ads_addr(dst)
-    cmd = "{CLI} --https sync {src} {dst}".format(CLI=ADS_PATH, src=src, dst=dst)
+    cmd = "{CLI} --https sync {src} {dst} {extra}".format(CLI=ADS_PATH, src=src, dst=dst, extra=extra)
     os.system(cmd)
 
 
