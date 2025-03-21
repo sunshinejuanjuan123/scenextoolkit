@@ -158,7 +158,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         self.BtnPlay.clicked.connect(self.start_player_app)  # 上传
         self.BtnSelectCase.clicked.connect(self.get_logcase_path)
 
-        self.current_case = "/data/uniad_cases_60seconds/CN003_2024_03_29_16_19_16_0"
+        self.current_case = "select case root ..."
         self.TextBrowserCurrentCase.setText(self.current_case)
         self.TextBrowserConsoleOutput.FontSize = 5
 
@@ -175,6 +175,8 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         self.intervals = []
         self.count = 0
         self.argv = sys.argv
+
+        self.save_hmi_path: str = None
 
     def onProc(self):
         if self.running:
@@ -196,7 +198,8 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
             # qpainter = QtGui.QPainter(self.centralwidget)
             # qpainter.drawImage(qlabel.rect(), self.img_mapping[self.replay_imgs[interval][cam_name]])
         screenshot = self.grab()
-        screenshot.save("./demo/video/" + f"{self.count:05d}.png")
+        if self.save_hmi_path is not None:
+            screenshot.save(os.path.join(self.save_hmi_path, f"{self.count:05d}.png"))
         self.count += 1
 
     def set_lcd(self, interval):
@@ -306,11 +309,21 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
 
 def main():
 
-    if len(sys.argv) == 2:
+    if len(sys.argv) >= 2:
         fileName = sys.argv[1]
         sys.argv = sys.argv[:1]
         app = QApplication(sys.argv)
         my_mainwindow = MyMainWindow(app)
+
+        # ========== --save-hmi ==========
+        if os.getenv("SCENEX_SAVE_HMI") == "true":
+            hmi_path = os.path.join(fileName, 'hmi/frame')
+            if os.path.exists(hmi_path):
+                os.system(f"rm -rf {hmi_path}")
+            os.system(f"mkdir -p {hmi_path}")
+            my_mainwindow.save_hmi_path = hmi_path
+        # ========== ========== ==========
+
         my_mainwindow.show()  # 这里只是显示了主窗口
         print(sys.argv)
         generate_e2e_uniscene(fileName) if my_mainwindow.check_openx_need_update(fileName) else None
