@@ -11,7 +11,12 @@ import cv2
 import json
 import numpy as np
 from tqdm import tqdm
-from ultralytics import YOLO
+
+try:
+    from ultralytics import YOLO
+except:
+    print("RUN `pip3 install ultralytics` to install YOLO")
+
 import pandas as pd
 
 import matplotlib.pyplot as plt
