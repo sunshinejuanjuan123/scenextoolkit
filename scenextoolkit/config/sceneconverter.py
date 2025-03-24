@@ -27,6 +27,12 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.DAYTIME_ONLY = False
 
     @staticmethod
+    def papgt_prelabel():
+        PapGt2UnisceneConfig.default()
+        PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 9999.0
+        PapGt2UnisceneConfig.IS_PRELABEL = 1
+    
+    @staticmethod
     def zhiji_papgt():
         PapGt2UnisceneConfig.default()
         PapGt2UnisceneConfig.USE_AZIMUTH = False  # yaw不使用航向角
@@ -53,6 +59,8 @@ def update_productline(productline: str, filters=[]):
         PapGt2UnisceneConfig.zhiji_papgt_prelabel()
     elif productline == "zhiji_papgt_prelabel_old":
         PapGt2UnisceneConfig.zhiji_papgt_prelabel_old()
+    elif productline == "papgt_prelabel":
+        PapGt2UnisceneConfig.papgt_prelabel()
     elif productline == "":
         PapGt2UnisceneConfig.default()
     else:

@@ -117,6 +117,8 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
             raise ValueError("Only convert Day time data")
 
         os.makedirs(localPath, exist_ok=True)
+        if item["root"] == "":
+            item["root"] = parser_s3Path
         with open(os.path.join(localPath, "data-src.json"), "w") as f:
             json.dump(item, f)
 

@@ -25,7 +25,7 @@ def main():
     parser.add_argument('--upload', '-u', action='store_true', help='Upload converted uniscenes to aoss')
     parser.add_argument('--productline', '-p', type=str, default="",
                         help='Update productline default、zhiji_papgt、zhiji_papgt_prelabel、zhiji_papgt_prelabel_old',
-                        choices=["", "default", "zhiji_papgt", "zhiji_papgt_prelabel", "zhiji_papgt_prelabel_old"])
+                        choices=["", "default", "zhiji_papgt", "zhiji_papgt_prelabel", "zhiji_papgt_prelabel_old", "papgt_prelabel"])
     parser.add_argument('--scenario-filter', '-sf', type=str, nargs='+', action='store', required=False, default=[],
                         help='e.g. daytime')
 
