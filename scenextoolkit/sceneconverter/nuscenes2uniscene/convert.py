@@ -25,10 +25,12 @@ from scenextoolkit.scenequery.elements import Camera, Lidar
 from nuscenes.nuscenes import NuScenes
 from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
 
+import open3d as o3d
+
 def create_init_input_nuscenes2uniscne(nuscene_root, uniscene_root, data_version):
 
     # create_nuscenes_infos(*[nuscene_root]*3, 'nuscenes', version=data_version)
-    file_names = ['nuscenes_infos_temporal_train.json', 'nuscenes_infos_temporal_val.json']
+    file_names = ['nuscenes2d_infos_temporal_val.json']
     for file_name in file_names:
         print('Loading {}'.format(file_name))
         data = load_json(os.path.join(nuscene_root, file_name))
@@ -55,11 +57,9 @@ def nuscenes_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     # 相机外参使用自车坐标系而不是相机坐标系
     data_dict["cameras"] = []
     for i, (cam_name, cam_info) in enumerate(frame_data["cams"].items()):
-        #print(os.path.join(pvb_path, cam_info["data_path"].replace('/data/sets/nuscenes', '').lstrip('/')))
         camera = Camera.from_nuscenes(i, cam_name, cam_info,0,0)  
         Camera.from_proto_info(camera.get_proto_info())
-        # img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
-        img = Image.open(os.path.join(pvb_path, cam_info["data_path"].replace('/data/sets/nuscenes', '').lstrip('/')))
+        img = Image.open(os.path.join(pvb_path, cam_info["data_path"]))
         camera.set_shape(img.size[0], img.size[1])
         data_dict["cameras"].append( camera.get_proto_info())
 
@@ -67,7 +67,7 @@ def nuscenes_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     data_dict["lidars"] = []
     lidar_dict = {}
     lidar_dict["lidar_id"] = 0
-    lidar_dict["lidar_name"] = re.search(r'/samples/([^/]+)/', frame_data["lidar_path"]).group(1)
+    lidar_dict["lidar_name"] ='LIDAR_TOP'
     lidar_dict["extrinsic"] = {}  # 初始化 extrinsic
     lidar_dict["extrinsic"]["transform"] = frame_data["lidar2ego_translation"]
     lidar_dict["extrinsic"]["rotation"] = frame_data["lidar2ego_rotation"]
@@ -91,16 +91,14 @@ def nuscenes_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_fram
             new_obj_info = copy.deepcopy(obj_info)
             new_obj_info["camera_name"] =  "center_camera_fov120"
             sensor_frame["camera_data"].append({"sensor_id":cam_info["camera_id"],
-                                        "file_path": frame_data["cams"][cam]["data_path"].split('/data/sets/nuscenes/', 1)[-1],
+                                        "file_path": frame_data["cams"][cam]["data_path"],
                                         "camera": new_obj_info})
         sensor_frame["camera_data"].append({"sensor_id": cam_info["camera_id"],
-                                            "file_path": frame_data["cams"][cam]["data_path"].split('/data/sets/nuscenes/', 1)[-1],
+                                            "file_path": frame_data["cams"][cam]["data_path"],
                                             "camera": obj_info})
     sensor_frame["lidar_data"] = []
-    lidar = re.search(r'/samples/([^/]+)/', frame_data["lidar_path"]).group(1)
-    lidar_info = next(item for item in data_dict["lidars"] if item["lidar_name"] == lidar)
-    sensor_frame["lidar_data"].append({"sensor_id": lidar_info["lidar_id"],
-                                       "file_path": frame_data["lidar_path"].split('/data/sets/nuscenes/', 1)[-1]})
+    sensor_frame["lidar_data"].append({"sensor_id":data_dict["lidars"][0]["lidar_id"],
+                                       "file_path": frame_data["lidar_path"]})
     data_dict["sensor_frames"].append(sensor_frame)
 
 def nuscenes_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: float, t: Transform):
@@ -118,15 +116,12 @@ def nuscenes_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni
     }
     ego_frame["ego_orientation"] = list_to_quaternion(frame_data["ego2global_rotation"])
     data_dict["ego_status"].append(ego_frame)
-    #print(data_dict["ego_status"])
     ego_position = frame_data["ego2global_translation"]
     ego_velocity = np.zeros(3)
     ego_quaternion = frame_data["ego2global_rotation"]
-
     ego_matrix = np.identity(4)
     ego_matrix[:3, 3] = ego_position
     ego_matrix[:3, :3] = Rotation.from_quat(ego_quaternion).as_matrix()
-
     obj_frame = {}
     obj_frame["timestamp"] = timestamp_uni
     obj_frame["center_x"] = ego_position[0]
@@ -146,8 +141,6 @@ def nuscenes_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni
     obj_frame["heading_from_ego"] = 0
     obj_frame["pvb_attributes"] = "{}"
     obj_frame["quaternion"] = list_to_quaternion(frame_data["ego2global_rotation"])
-
-    # data_dict["tracks"]["object_states"].append(obj_frame)
 
     # update 环境车信息
     for index,label in enumerate(frame_data["gt_names"]):
@@ -219,7 +212,6 @@ def nuscenes2uniscene_onecase(root_path, src_path):
     sensor_frame_id = 0
 
     data_dict = {}
-    gps_data={}
     data_dict["scenario_id"] = root_path.split("/")[-1]
     data_dict["sdc_track_index"] = NuScenes2UnisceneConfig.SDC_TRACK_INDEX
     sdc_track_index = data_dict["sdc_track_index"]
@@ -242,12 +234,9 @@ def nuscenes2uniscene_onecase(root_path, src_path):
     init = False
     anno_gts = load_json(anno_path)
     # 提取 timestamp 值
-    # timestamps = [item["timestamp"] for item in anno_gts]
-
-    # print(timestamps)
 
     for frame_data in anno_gts:
-        timestamp_uni = int(frame_data["timestamp"] / 1e6)
+        timestamp_uni = int(frame_data["timestamp"] / 1e5) # 10hz
 
         if not init:
             # 使用第一帧信息进行初始化
@@ -287,10 +276,6 @@ def modify_filename(filename):
     # 分割文件名，获取最后的时间戳部分
     new_filename = filename.split('__')[-1]
     return new_filename
-
-import open3d as o3d
-import numpy as np
-
 
 def convert_bin_to_pcd(bin_file, pcd_file):
     """
@@ -339,8 +324,6 @@ if __name__ == '__main__':
     for case in os.listdir(uniscene_root):
         nuscenes2uniscene_onecase(os.path.join(uniscene_root, case), nuscene_root)
 
-    print("File copy process completed.")
-
     file_name_mappint = OrderedDict()
     path_mapping = OrderedDict()
 
@@ -366,37 +349,59 @@ if __name__ == '__main__':
             os.makedirs(cameras_path)
         if not os.path.exists(lidar_path):
             os.makedirs(lidar_path)
-        
-        ori_path = os.path.join(nuscene_root,"samples")
-        for key,value in camera_name_mapping.items():
+         
+        # Assuming nuscene_root and cameras_path are already defined
+        ori_path = os.path.join(nuscene_root, "samples")
+        ori_sweep_path = os.path.join(nuscene_root, "sweeps")    
+        path_mapping = {}
+
+        for key, value in camera_name_mapping.items():
+            # Handle camera data
             cam_path = os.path.join(ori_path, key)
+            files=os.listdir(cam_path)
             new_path = os.path.join(cameras_path, value)
+            
             shutil.copytree(cam_path, new_path, dirs_exist_ok=True)
+            newfile=os.listdir(new_path)
+            # Handle sweep data
+            sweep_path = os.path.join(ori_sweep_path, key)# Adjust path for sweeps if necessary
+            if os.path.exists(sweep_path):
+                shutil.copytree(sweep_path, new_path, dirs_exist_ok=True)
+            
+            # Mapping paths
             ori_p = os.path.join("samples", key)
             new_p = os.path.join("pvbGt", "cameras", value)
             path_mapping[ori_p] = new_p
-        
-        
+            
+            # You can also map the sweep path if needed
+            ori_sweep_p = os.path.join("sweeps", key)
+            new_sweep_p = os.path.join("pvbGt", "cameras", value)
+            path_mapping[ori_sweep_p] = new_sweep_p
+
+# Now `path_mapping` contains mappings for both the camera and sweep data
+
         
         ori_lidar_path = os.path.join(ori_path, "LIDAR_TOP")
+        ori_lidar_sweep_path = os.path.join(ori_sweep_path, "LIDAR_TOP")
         shutil.copytree(ori_lidar_path, lidar_path,dirs_exist_ok=True)
+        shutil.copytree(ori_lidar_sweep_path, lidar_path,dirs_exist_ok=True)
         ori_lidar_p = os.path.join("samples", "LIDAR_TOP")
+        ori_ldar_sweep_p= os.path.join("sweeps", "LIDAR_TOP")
         lidar_p = os.path.join("pvbGt", "lidar")
         path_mapping[ori_lidar_p] = lidar_p
-
-        print("File copy process completed.")
-
+        path_mapping[ori_ldar_sweep_p] = lidar_p
 
         #修改照片文件名称为原名称的时间戳部分
         for key,value in camera_name_mapping.items():
             cam_path = os.path.join(cameras_path, value)
+            files=os.listdir(cam_path)
             for picture in os.listdir(cam_path):
                 new_filename = modify_filename(picture)
                 file_name_mappint[picture] = new_filename
                 old_file_path = os.path.join(cam_path, picture)
                 new_file_path = os.path.join(cam_path, new_filename)
                 os.rename(old_file_path, new_file_path)
-                #(f"Renamed {old_file_path} to {new_file_path}")
+                (f"Renamed {old_file_path} to {new_file_path}")
 
             #复制fov30的照片到fov120的文件夹
             if 'center_camera_fov30' in cam_path:
@@ -410,12 +415,8 @@ if __name__ == '__main__':
                 new_pcd_name = modify_filename(pcd_file)
                 file_name_mappint[bin_file] = new_pcd_name
                 convert_bin_to_pcd(os.path.join(lidar_path, bin_file), os.path.join(lidar_path, new_pcd_name))
-                #print(f"Converted {bin_file} to {new_pcd_name}")
                 # 删掉多余的.bin文件
                 os.remove(os.path.join(lidar_path, bin_file))
-            #print(f"Removed {bin_file}")
-        
-
         
         uniscene_json_file = os.path.join(destination_path, 'plannerGt', 'unisceneproto.json')
         # 读取 uniscene_json_file 文件
