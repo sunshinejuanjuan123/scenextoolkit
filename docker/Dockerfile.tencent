@@ -1,0 +1,11 @@
+FROM registry.sensetime.com/sensev2x/hdmap-gen:3e712417
+WORKDIR /home/scenextoolkit
+USER root
+
+COPY . /home/scenextoolkit
+    
+RUN bash install/install_aoss.sh
+RUN bash install/install_aws.sh
+
+RUN pip3 install -r requirements.txt
+RUN bash install/install_sdk.sh
