@@ -367,8 +367,8 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         return True
 
     except Exception as e:
-        print("Processing Error:", e)
-        cmd = "rm -rf %s" % root_path
+        print("Processing Error", e)
+        cmd = f"mv {root_path} {root_path}_convert_failure"
         print(cmd)
         os.system(cmd)
         raise e

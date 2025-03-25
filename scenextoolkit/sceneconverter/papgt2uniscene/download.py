@@ -159,9 +159,9 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
                                                  os.path.join(localPath, "pvbGt", "camera", cam))
     except Exception as e:
         print("Processing Error", e)
-        cmd = "rm -rf %s" % localPath
+        cmd = f"mv {localPath} {localPath}_download_failure"
         print(cmd)
-        os.system("rm -rf %s" % localPath)
+        os.system(cmd)
         raise e
 
 
