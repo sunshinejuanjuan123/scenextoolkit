@@ -19,7 +19,7 @@ from mapxtoolkit.utils.transform import Transform
 
 from scenextoolkit.utils.log import logger
 from scenextoolkit.scenequery.elements import Track, ObjectState
-
+from scenextoolkit.sceneeditor.trajectory import lane_change_tanh
 
 class UnisceneEditor:
     def __init__(self, uniscene_path: str):
@@ -124,22 +124,30 @@ class UnisceneEditor:
 
         transforms = {}
 
+        _, dlons, dlats, dyaws = lane_change_tanh(4, 8, 1.5, 3, 0.1)
+        
         for idx, timestamp in enumerate(self.uniscene["timestamps_seconds"]):
             ego_state = ego_track.get_object_status_by_timestamp(timestamp)
-            if dlon_func is not None:
-                dlon = dlon_func(idx)
-            else:
-                dlon = 0
+            # if dlon_func is not None:
+            #     dlon = dlon_func(idx)
+            # else:
+            #     dlon = 0
 
-            if dlat_func is not None:
-                dlat = dlat_func(idx)
-            else:
-                dlat = 0
+            # if dlat_func is not None:
+            #     dlat = dlat_func(idx)
+            # else:
+            #     dlat = 0
 
-            if dyaw_func is not None:
-                dyaw = dyaw_func(idx)
-            else:
-                dyaw = 0
+            # if dyaw_func is not None:
+            #     dyaw = dyaw_func(idx)
+            # else:
+            #     dyaw = 0
+            idx_s = idx
+            if idx > len(dlons) - 1:
+                idx_s = len(dlons) - 1
+            dlon = dlons[idx_s]
+            dlat = dlats[idx_s]
+            dyaw = dyaws[idx_s]
 
             # camera shift info
             tran = get_transform(dlon=dlon, dlat=dlat, dyaw=dyaw, enu_trans=ego_state.obj_state_to_transform_matrix)
@@ -152,7 +160,9 @@ class UnisceneEditor:
             ego_world_old = np.eye(4)
             ego_world_old[:3, :3] = R.from_quat([old_quat["x"], old_quat["y"], old_quat["z"], old_quat["w"]]).as_matrix()
             ego_world_old[:3, 3] = np.array([old_pos["x"], old_pos["y"], old_pos["z"]])
-            ego_world_new = tran @ ego_world_old
+            ego_world_new = ego_world_old.copy()
+            ego_world_new[:3, :3] = tran[:3, :3] @ ego_world_new[:3, :3]
+            ego_world_new[:3, 3] = ego_world_new[:3, 3] + tran[:3, 3]
             # ENU Pose
             new_quat = R.from_matrix(ego_world_new[:3, :3]).as_quat()
             new_pos = ego_world_new[:3, 3]
@@ -340,7 +350,7 @@ def test_modify_cutin():
 
 def test_apply_transform():
     from scenextoolkit.scenequery.slicer import uniscene_proto_slicer
-    uniscene_path = "/mnt/hdd1/render/pvb_200/proto/unisceneproto.json"
+    uniscene_path = "/mnt/hdd1/render/pvb_200/proto/2025_03_17_14_46_57_pilotGtParser_unisceneproto.json"
     # uniscene_proto_slicer(uniscene_path, slice(40, 160))
 
     # def dlon_func_1(idx):
@@ -393,18 +403,19 @@ def test_apply_transform():
     #         return 0
     #     return min((idx - 50) / 5, 4)
 
-    def dlon_func_1(idx):
-        if idx <= 50:
-            return 0
-        return (idx - 50) / 4
+    # def dlon_func_1(idx):
+    #     if idx <= 50:
+    #         return 0
+    #     return (idx - 50) / 4
 
-    def dlat_func_2(idx):
-        if idx <= 120:
-            return 0
-        return max(-(idx - 120) / 10, -4)
+    # def dlat_func_2(idx):
+    #     if idx <= 120:
+    #         return 0
+    #     return max(-(idx - 120) / 10, -4)
 
     editor = UnisceneEditor(uniscene_path)
-    editor.apply_transform(dlon_func=dlon_func_1, dlat_func=dlat_func_2)
+    # editor.apply_transform(dlon_func=dlon_func_1, dlat_func=dlat_func_2)
+    editor.apply_transform()
     editor.save(save_path=os.path.join(os.path.dirname(uniscene_path), os.path.basename(uniscene_path).replace(".json", "_modify.json")))
 
     # editor = UnisceneEditor(uniscene_path)
