@@ -10,10 +10,13 @@ import os
 import json
 import math
 
+import numpy as np
+
 from typing import Callable
 from scipy.spatial.transform import Rotation as R
 
 from scenextoolkit.utils.log import logger
+from scenextoolkit.scenequery.elements import Track
 
 
 class UnisceneEditor:
@@ -106,6 +109,37 @@ class UnisceneEditor:
 
             modify_agent_track(self.uniscene["tracks"][agent_idx]["object_states"][idx], dlon=dlon, dlat=dlat, dyaw=dyaw)
 
+    def apply_transform(self,
+                        dlon_func: Callable = None,
+                        dlat_func: Callable = None,
+                        dyaw_func: Callable = None
+                        ):
+        ego_track = Track.from_proto_info(self.uniscene["tracks"][self.uniscene["sdc_track_index"]])
+
+        transforms = {}
+
+        for idx, timestamp in enumerate(self.uniscene["timestamps_seconds"]):
+            ego_state = ego_track.get_object_status_by_timestamp(timestamp)
+            if dlon_func is not None:
+                dlon = dlon_func(idx)
+            else:
+                dlon = 0
+
+            if dlat_func is not None:
+                dlat = dlat_func(idx)
+            else:
+                dlat = 0
+
+            if dyaw_func is not None:
+                dyaw = dyaw_func(idx)
+            else:
+                dyaw = 0
+
+            tran = get_transform(dlon=dlon, dlat=dlat, dyaw=dyaw, enu_trans=ego_state.obj_state_to_transform_matrix)
+            transforms[timestamp] = tran.tolist()
+
+        self.uniscene["transforms"] = transforms
+
     def save(self, save_path: str = None, indent=None, separators=(',', ':')):
         if save_path is None:
             save_path = os.path.join(os.path.dirname(self.uniscene_path), "unisceneproto_modify.json")
@@ -114,6 +148,19 @@ class UnisceneEditor:
             json.dump(self.uniscene, f, indent=indent, separators=separators)
 
         logger.info("save to {}".format(save_path))
+
+
+def get_transform(dlon, dlat, dyaw, enu_trans):
+
+    trans = np.eye(4)
+    trans[0, 3] = dlon
+    trans[1, 3] = dlat
+    trans[:3, :3] = R.from_euler('z', dyaw, degrees=False).as_matrix()
+
+    shift_under_world = trans.copy()
+    shift_under_world[:3, 3] = enu_trans[:3, :3] @ trans[:3, 3]
+
+    return shift_under_world
 
 
 def quaternion_to_yaw(quaternion: dict):
@@ -158,7 +205,7 @@ def generate_agent_from_ego(ego: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
         "length": 4.928,
         "width": 1.842,
         "height": 1.528,
-        "heading": yaw+dyaw,
+        "heading": yaw + dyaw,
         "velocity_x": ego["ego_velocity"]["x"],
         "velocity_y": ego["ego_velocity"]["y"],
         "acceleration_x": 0,
@@ -186,8 +233,8 @@ def modify_agent_track(agent: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
     yaw = agent["heading"]
     x_offset, y_offset = offset_position(x, y, yaw, dlon, dlat)
 
-    agent["center_x"] += x_offset
-    agent["center_y"] += y_offset
+    agent["center_x"] = x_offset
+    agent["center_y"] = y_offset
     agent["center_z"] += dvert
     agent["heading"] += dyaw
 
@@ -196,7 +243,7 @@ def modify_agent_track(agent: dict, dlon=0, dlat=0, dvert=0, dyaw=0) -> dict:
     agent["position_from_ego"]["z"] += dvert
 
     agent["heading_from_ego"] += dyaw
-    agent.pop("quaternion")
+    # agent.pop("quaternion")
 
 
 def test_add_cutin():
@@ -208,15 +255,14 @@ def test_add_cutin():
     from scenextoolkit.sceneeditor.trajectory import dlon_func_cutin_tanh, dlat_func_cutin_tanh, dyaw_func_cutin_tanh
 
     editor.add_agent_from_ego(dlon_func=dlon_func_cutin_tanh, dlat_func=dlat_func_cutin_tanh, dyaw_func=dyaw_func_cutin_tanh)
-    editor.add_agent_from_ego(dlon_func=lambda x:  min(x*5, 120), dlat_func=lambda x: -4)
-    editor.add_agent_from_ego(dlon_func=lambda x:  80, dlat_func=lambda x: 4)
+    editor.add_agent_from_ego(dlon_func=lambda x: min(x * 5, 120), dlat_func=lambda x: -4)
+    editor.add_agent_from_ego(dlon_func=lambda x: 80, dlat_func=lambda x: 4)
 
     editor.save()
 
 
 def test_modify_cutin():
-    uniscene_path = "/data/e2e/pvb18/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json"
-
+    uniscene_path = "/data/pvbconverter_18_dummy/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json"
     editor = UnisceneEditor(uniscene_path)
 
     def dlat_func_cutin(idx):
@@ -236,6 +282,69 @@ def test_modify_cutin():
     editor.save()
 
 
+def test_apply_transform():
+    from scenextoolkit.scenequery.slicer import uniscene_proto_slicer
+    uniscene_path = "scenextoolkit/sceneeditor/uni.json"
+    # uniscene_proto_slicer(uniscene_path, slice(40, 160))
+
+    def dlon_func_1(idx):
+        idx = idx + 40
+        if idx <= 60:
+            return 0
+        if idx <= 100:
+            return -(idx - 60) / 2
+        if idx <= 140:
+            return (idx - 140) / 2
+        return 0
+
+    def dlon_func_2(idx):
+        idx = idx + 40
+        if idx <= 60:
+            return 0
+        if idx <= 100:
+            return (idx - 60) / 2
+        if idx <= 140:
+            return -(idx - 140) / 2
+        return 0
+
+    def dlat_func_1(idx):
+        idx = idx + 40
+        if idx <= 60:
+            return 0
+        if idx <= 100:
+            return -(idx - 60) / 10
+        if idx <= 140:
+            return (idx - 140) / 10
+        return 0
+
+    def dlat_func_2(idx):
+        idx = idx + 40
+        if idx <= 60:
+            return 0
+        if idx <= 100:
+            return (idx - 60) / 10
+        if idx <= 140:
+            return -(idx - 140) / 10
+        return 0
+
+    editor = UnisceneEditor(uniscene_path)
+    editor.apply_transform(dlon_func=dlon_func_1)
+    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_back.json"))
+
+    editor = UnisceneEditor(uniscene_path)
+    editor.apply_transform(dlon_func=dlon_func_2)
+    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_forward.json"))
+
+    editor = UnisceneEditor(uniscene_path)
+    editor.apply_transform(dlat_func=dlat_func_1)
+    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_right.json"))
+
+    editor = UnisceneEditor(uniscene_path)
+    editor.apply_transform(dlat_func=dlat_func_2)
+    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_left.json"))
+
+
 if __name__ == "__main__":
     # test_add_cutin()
-    test_modify_cutin()
+    # test_modify_cutin()
+    test_apply_transform()
