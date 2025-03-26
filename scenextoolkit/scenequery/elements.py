@@ -114,37 +114,6 @@ class Camera(BaseElement):
         cam._extrinsic_matrix = cor_matrix @ extrinsic
 
         return cam
-    
-
-    @staticmethod
-    def from_nuscenes(cam_id: int, cam_name: str, cam_info: typing.Dict, width: int, height: int) -> 'Camera':
-        """
-        从nuScenes获取unified camera
-        """
-        cam = Camera()
-        cam._camera_id = cam_id
-        cam._camera_name = cam_name
-        cam._camera_model = 'PINHOLE'
-
-        sensor2ego_translation = np.array(cam_info['sensor2lidar_translation'])
-        rotation_matrix = np.array(cam_info['sensor2lidar_rotation'])
-        extrinsic = np.identity(4)
-        extrinsic[:3, :3] = rotation_matrix
-        extrinsic[:3, 3] = sensor2ego_translation
-
-        # 转为世界坐标系下的sensor2lidar
-        cor_matrix = np.identity(4)
-        cor_matrix[:3, :3] = R.from_euler('x', 90, degrees=True).as_matrix()
-        odom_extr = cor_matrix @ extrinsic
-        odom_extr[:3, 3] = np.array([extrinsic[1, 3], -extrinsic[0, 3], extrinsic[2, 3]])
-        cam_extr = odom_extr
-
-        cam._intrinsic_matrix = np.array(cam_info['cam_intrinsic'])
-        cam._extrinsic_matrix =  cam_extr  # 相机到世界坐标的变换矩阵
-        cam._height = height
-        cam._width = width
-
-        return cam
 
     @staticmethod
     def from_pvbgt(cam_id: int, cam_name: str, cam_info: typing.Dict, width: int, height: int) -> 'Camera':
@@ -251,6 +220,7 @@ class Camera(BaseElement):
         extrinsic['quaternion'] = {'x': quat[0], 'y': quat[1], 'z': quat[2], 'w': quat[3]}
         trsl = self._extrinsic_matrix[:3, 3]
         extrinsic['translation'] = {'x': trsl[0], 'y': trsl[1], 'z': trsl[2]}
+
         return extrinsic
 
     def get_proto_info(self) -> typing.Dict:
@@ -275,29 +245,6 @@ class Camera(BaseElement):
         """
         extrinsic_matrix = self._extrinsic_matrix.copy()
         extrinsic_matrix[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ extrinsic_matrix[:3, :3]
-        return extrinsic_matrix
-    
-    def get_camera_coordinate_extrinsic_camera_to_ego2(self) -> np.ndarray:
-        """
-        从unified camera获取ego坐标系下的camera坐标系到ego的外参矩阵
-        """
-        extrinsic_matrix = self._extrinsic_matrix.copy()
-        extrinsic_matrix[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ extrinsic_matrix[:3, :3]
-        adjustment_matrix = np.array([[ 0,  0,  1, 0],
-                              [-1,  0,  0, 0],
-                              [ 0, -1,  0, 0],
-                              [ 0,  0,  0, 1]])
-        extrinsic_matrix = adjustment_matrix @ extrinsic_matrix
-        conversion_matrix = np.array([
-            [-1,  0,  0,  0],  # 反转 X 轴
-            [ 0, -1,  0,  0],  # 反转 Y 轴
-            [ 0,  0, -1,  0],  # 反转 Z 轴
-            [ 0,  0,  0,  1]
-        ])
-
-        # 通过转换矩阵来变换原始矩阵
-        transformed_matrix = conversion_matrix @np.linalg.inv(extrinsic_matrix)
-        print(transformed_matrix)
         return extrinsic_matrix
 
     def get_camera_coordinate_extrinsic_ego_to_image(self) -> np.ndarray:
@@ -382,7 +329,10 @@ class Lidar(BaseElement):
         lidar = {}
         lidar['lidar_id'] = self._lidar_id
         lidar['lidar_name'] = self._lidar_name
-        lidar['extrinsic'] =  self._extrinsic_matrix
+        lidar['extrinsic'] = {
+            'quaternion': {'x': 0, 'y': 0, 'z': 0, 'w': 1},
+            'translation': {'x': 0, 'y': 0, 'z': 0}
+        }
         return lidar
 
 

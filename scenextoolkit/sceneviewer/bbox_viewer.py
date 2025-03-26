@@ -83,8 +83,7 @@ class Camera:
         self.image_path = cam_data["data_path"]
 
         if data_folder is not None:
-            relative_path = os.path.relpath(self.image_path, '/data/sets/nuscenes')
-            self.image_path = os.path.join(data_folder, relative_path)
+            self.image_path = os.path.join(data_folder, '..', self.image_path)
 
         self.intrinsic = np.array(cam_data["cam_intrinsic"])
 
@@ -109,7 +108,7 @@ class Camera:
         cam_extr = odom_extr
         cam_extr[:3, :3] = np.array([[0, 0, 1], [-1, 0, 0], [0, -1, 0]]) @ cam_extr[:3, :3]
         self.extrinsic = np.linalg.inv(cam_extr)  # 相机到世界坐标的变换矩阵
-        
+
 
 class Lidar:
     def __init__(self, data, lidar_name, source: AvailableSource, data_folder) -> None:
@@ -360,7 +359,7 @@ def process_one_frame(data, camera_name, data_folder, source: AvailableSource, l
     alpha = 0.2  # 设置透明度，范围在 0.0（完全透明）到 1.0（不透明）
     cv2.addWeighted(overlay, alpha, image, 1 - alpha, 0, image)
 
-    # 缩小图像尺寸到原来的50%ego_matrix
+    # 缩小图像尺寸到原来的50%
     # image = cv2.resize(image, (image_width // 2, image_height // 2))
 
     return image
@@ -432,37 +431,36 @@ def main(data_path: str,
 if __name__ == '__main__':
     # # ========== MODE 1: PVBGT ==========
     # # 即 PVB 交付原始数据
-    # source = AvailableSource.PVBGT
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
-    # data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
+    source = AvailableSource.PVBGT
+    data_path = "/data/e2e/test_uniscene/2024_07_19_10_45_21_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_07_29_08_29_43_j6eGtParser/pvbGt/gt.jsonl"
+    data_path = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/gt.jsonl"
 
-    # mapgt_path = os.path.join(os.path.dirname(data_path), "../mapGt/gt.jsonl")
+    mapgt_path = os.path.join(os.path.dirname(data_path), "../mapGt/gt.jsonl")
 
-    # # # 'center_camera_fov120', 'center_camera_fov30',
-    # # # 'front_camera_fov195', 'left_camera_fov195',
-    # # # 'left_front_camera', 'left_rear_camera',
-    # # # 'rear_camera', 'rear_camera_fov195',
-    # # # 'right_camera_fov195', 'right_front_camera',
-    # # # 'right_rear_camera'
-    # camera_name = "center_camera_fov30"
+    # # 'center_camera_fov120', 'center_camera_fov30',
+    # # 'front_camera_fov195', 'left_camera_fov195',
+    # # 'left_front_camera', 'left_rear_camera',
+    # # 'rear_camera', 'rear_camera_fov195',
+    # # 'right_camera_fov195', 'right_front_camera',
+    # # 'right_rear_camera'
+    camera_name = "center_camera_fov30"
 
     # # ========== MODE 2: NUSCENES ==========
     # # 当前指的是通过 uniad_nuscenes_converter 转出的数据
     # # 数据地址
     # # s3://scenex-data-nuscenes.aoss-v2.st-sh-01.sensecoreapi-oss.cn/v1.0-mini
-    source = AvailableSource.NUSCENES
+    # source = AvailableSource.NUSCENES
     # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_1_info.json"
     # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_train.pkl.json"
     # # data_path = "/data/sets/nuscenes/nuscenes_infos_temporal_val.pkl.json"
     # data_path = "/data/nuscene/data/nuscenes_infos_temporal_val.json"
-    data_path='/home/SENSETIME/yuqian/simulation/scenextoolkit/data/v1.0-mini/nuscenes_infos_temporal_val.json'
 
     # # 'CAM_FRONT', 'CAM_FRONT_RIGHT', 'CAM_FRONT_LEFT',
     # # 'CAM_BACK', 'CAM_BACK_LEFT', 'CAM_BACK_RIGHT'
-    camera_name = "CAM_FRONT"
+    # camera_name = "CAM_FRONT"
 
     # ========== MODE 3: UNISCENE ==========
 
-    main(data_path, camera_name, source, index=None, interval=100, mapgt_path=None)
+    main(data_path, camera_name, source, index=None, interval=100, mapgt_path=mapgt_path)

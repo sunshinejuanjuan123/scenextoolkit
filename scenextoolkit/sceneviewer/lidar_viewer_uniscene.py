@@ -14,7 +14,7 @@ import json
 import time
 import numpy as np
 import open3d as o3d
-import cv2
+
 from scenextoolkit.scenequery.elements import SensorFrames, Scenario
 
 
@@ -34,7 +34,6 @@ class PointCloudVisualizer:
             size=5.0, origin=[0, 0, 0]
         )
         self._visualizer.add_geometry(coordinate_frame)
-        self._video_writer = None
 
     def plot(self, pcd_files, objects_sequence, index=0):
         print(f"Updating to frame {index + 1}", end="\r")
@@ -44,7 +43,7 @@ class PointCloudVisualizer:
         self._refresh()
         self._register_key_callback()
 
-    def dynamic_plot(self, pcd_files, objects_sequence, update_interval=1.0, output_video_path=None):
+    def dynamic_plot(self, pcd_files, objects_sequence, update_interval=1.0):
         """
         动态绘制点云和 3D bounding boxes。
 
@@ -56,8 +55,6 @@ class PointCloudVisualizer:
         self._register_key_callback(run=False)
         frame_count = len(pcd_files)
         frame_idx = 0
-        if output_video_path:
-            self._video_writer = cv2.VideoWriter(output_video_path, cv2.VideoWriter_fourcc(*'XVID'), 10, (1280, 720))
 
         def update_frame(vis):
             nonlocal frame_idx
@@ -72,20 +69,11 @@ class PointCloudVisualizer:
             self._visualizer.set_view_status(view_status) if view_status_init is None \
                 else self._visualizer.set_view_status(view_status_init)
             self._refresh()
-            if self._video_writer:
-                image = self._visualizer.capture_screen_float_buffer(False)
-                image = (255 * np.asarray(image)).astype(np.uint8)
-                image = cv2.cvtColor(image, cv2.COLOR_RGB2BGR)
-                self._video_writer.write(image)
             time.sleep(update_interval)  # 控制帧率
             return True
 
         self._visualizer.register_animation_callback(update_frame)
         self._visualizer.run()
-
-        if self._video_writer:
-            self._video_writer.release()
-
 
     def _set_view(self, only_once: bool = False):
         """
@@ -262,8 +250,8 @@ def get_data(data_path: str):
     objects_sequence = []
 
     for timestamp in datas["timestamps_seconds"]:
-        # pcd_files.append(os.path.join(data_folder, sensor_data.get_lidar_by_timestamp(timestamp)))
-        pcd_files.append( os.path.join('/home/SENSETIME/yuqian/simulation/scenextoolkit/data/v1.0-mini/', sensor_data.get_lidar_by_timestamp(timestamp)))
+
+        pcd_files.append(os.path.join(data_folder, sensor_data.get_lidar_by_timestamp(timestamp)))
         objects_sequence.append([obj.get_bbox() for obj in scenario.get_tracks_by_time(timestamp).values()])
 
     return pcd_files, objects_sequence
@@ -271,11 +259,10 @@ def get_data(data_path: str):
 
 if __name__ == "__main__":
 
-    # data_path = '/home/SENSETIME/yuqian/simulation/scenextoolkit/data/2024_07_05_14_59_49_j6eGtParser/plannerGt/unisceneproto.json'
-    data_path = '/home/SENSETIME/yuqian/simulation/scenextoolkit/data/uniscenes/nuscenes_v1.0-mini_d25718445d89453381c659b9c8734939/plannerGt/unisceneproto.json'
+    data_path = '/data/pvbconverter_wenbo/2024_09_02_12_21_40_pilotGtParser/plannerGt/unisceneproto.json'
 
     pcd_files, objects_sequence = get_data(data_path)
 
     visualizer = PointCloudVisualizer()
-    visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1,output_video_path='/home/SENSETIME/yuqian/simulation/output.avi')
+    visualizer.dynamic_plot(pcd_files, objects_sequence, update_interval=0.1)
     # visualizer.plot(pcd_files, objects_sequence, index=5)
