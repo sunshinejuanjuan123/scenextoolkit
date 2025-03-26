@@ -1,3 +1,8 @@
+# -*- coding: utf-8 -*-
+# @Author: yuqian@sensetime.com
+# @Date:   2025-02-18 18:48:36
+# @Last Modified by:   yuqian@sensetime.com
+# @Last Modified time: 2025-03-10 20:00:06
 from scipy.spatial.transform import Rotation as R
 from enum import Enum
 import numpy as np
