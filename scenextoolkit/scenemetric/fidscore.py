@@ -140,8 +140,8 @@ if __name__ == "__main__":
     # batch_compute_fid_stats(images_folder)
 
     # ====================
-    rebuild_folder = "/home/SENSETIME/yuqian/simulation/scenextoolkit/test/data/pvbconverter_all/2024_07_05_15_00_19_j6eGtParser_3dgs"
-    gt_folder = "/home/SENSETIME/yuqian/simulation/scenextoolkit/test/data/pvbconverter_all/2024_07_05_15_00_19_j6eGtParser_GT"
+    rebuild_folder = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser_3dgs"
+    gt_folder = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser"
 
     rebuild_folder = os.path.join(rebuild_folder, 'metric/fid')
     gt_folder = os.path.join(gt_folder, 'metric/fid')

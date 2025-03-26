@@ -477,28 +477,6 @@ class Evaluator2D:
 if __name__ == "__main__":
     from scenextoolkit.scenemetric.post import batch_create_grid_image, create_video_from_images
     YOLO_MODEL = './test/model/yolo11m.pt'
-    print(dir(ImagesObj))
-
-    # 假设 proto_info 是从某个地方获取的
-    # proto_info = [
-    #     {
-    #         'timestamp': 1720329935.772,
-    #         'frame_id': 1,
-    #         'camera_data': [
-    #             {'sensor_id': 0, 'file_path': 'path/to/image.jpg'}
-    #         ],
-    #         'lidar_data': []
-    #     }
-    # ]
-
-    # # 使用 from_proto_info 方法初始化 ImagesObj
-    # ImagesObj = ImagesObj.from_proto_info(proto_info)
-
-    # try:
-    #     image_path = ImagesObj.get_image_by_id_and_timestamp(0, 1720329935.772)
-    #     print(image_path)
-    # except KeyError as e:
-    #     print(e)
 
     # images_folder = "/data/e2e/metric/GtParser01_02_3DGS_v2/GtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/metric/GtParser12_27_UE_UE/GtParser/pvbGt/cameras"
@@ -509,7 +487,7 @@ if __name__ == "__main__":
     # images_folder = "/data/e2e/test_uniscene/2024_09_09_13_05_01_pilotGtParser/pvbGt/cameras"
     # images_folder = "/data/e2e/test_uniscene/2024_07_19_22_43_17_j6eGtParser/pvbGt/cameras"
 
-    uniscene_root = "/home/SENSETIME/yuqian/simulation/scenextoolkit/test/data/pvbconverter_all/2024_07_07_13_25_35_j6eGtParser"
+    uniscene_root = "/data/pvbconverter_wenbo4/2024_07_05_15_10_35_pilotGtParser_3dgs"
 
     images_folder = os.path.join(uniscene_root, "pvbGt/cameras")
     result_folder = os.path.join(uniscene_root, "metric/camera2D")

@@ -138,10 +138,10 @@ def batch_create_grid_image(images_folder, save_folder):
 
 
 if __name__ == "__main__":
-    # images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras/metric"
-    # images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras/metric"
-    # images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras/metric"
-    images_folder = "/home/SENSETIME/yuqian/simulation/scenextoolkit/test/data/pvbconverter_all/2024_07_07_13_25_35_j6eGtParser/metric"
+    images_folder = "/data/e2e/metric/GtParser01_07_UE_v2/GtParser/pvbGt/cameras/metric"
+    images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras/metric"
+    images_folder = "/data/e2e/metric/Gt/2024_07_05_15_10_35_pilotGtParser/pvbGt/cameras/metric"
+    images_folder = "/data/e2e/metric/pvb_output_new_wm/parsed_data/cameras/metric"
 
     save_folder = images_folder+"-combine"
 
