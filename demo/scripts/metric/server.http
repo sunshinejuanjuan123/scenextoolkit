@@ -1,27 +1,41 @@
 # Use vs-code pulg-in: REST Client
-# @host = http://localhost:8080
-@host = http://10.142.48.214:32367
+@host = http://10.142.48.214:32369
+@userHeader=X-Auth-User: {"userName": "admin", "IsSystem": true}
 
 ### 创建任务
 POST {{host}}/v1/tasks
-X-Auth-User: {"userName": "admin", "IsSystem": true}
+{{userHeader}}
 
 {
   "config": {
-    "dataset": "private_cloud:s3://e2e-metric/GT/zhiji_500/2024-12-25-08-31-30_pilotGtParser"
+    "type": "TypeMassProdEvaluation",
+    "mass_prod_evaluation": {
+      "dataset": "private_cloud:s3://e2e-metric/GS/zhiji_500_prelabel/2024-12-25-08-35-40_pilotGtParser_prelabel"
+    }
   },
   "priority": 0,
   "description": "test"
 }
 
 ### 任务列表
-GET {{host}}/v1/tasks?&page.page=1&page.page_size=10
-X-Auth-User: {"userName": "admin", "IsSystem": true}
+GET {{host}}/v1/tasks
+{{userHeader}}
 
 ### 获取任务详情
-GET {{host}}/v1/tasks/27
-X-Auth-User: {"userName": "admin", "IsSystem": true}
+# @prompt task_id task_id
+GET {{host}}/v1/tasks/{{task_id}}
+{{userHeader}}
 
 ### 获取任务结果
-GET {{host}}/v1/tasks/27/result-address
-X-Auth-User: {"userName": "admin", "IsSystem": true}
+# @prompt task_id task_id
+GET {{host}}/v1/tasks/{{task_id}}/result-address
+{{userHeader}}
+
+### 取消任务
+# @prompt task_id task_id
+POST {{host}}/v1/tasks/{{task_id}}/cancel?disable_wait=false
+{{userHeader}}
+
+# 任务日志
+# 查看任务日志: curl 'http://10.142.48.214:32369/v1/tasklogs?color=true&task_id=235'
+# 实时查看正在运行中的日志: curl 'http://10.142.48.214:32369/v1/tasklogs?color=true&follow=true&task_id=235'
