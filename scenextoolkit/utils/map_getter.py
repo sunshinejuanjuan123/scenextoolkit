@@ -52,11 +52,24 @@ def get_tencent_hdmap(lon_min, lat_min, lon_max, lat_max, lon_offset=0.002, lat_
 
     folder_path = os.path.dirname(dst_path)
 
-    docker_cmd = "timeout 5m python genMap.py -enu_orgcoord {} -rect_geocoords {} -sim_interp=true -id_mapping=true && cp hdmap.json /data/ && chmod 777 /data/hdmap.json && mv /data/hdmap.json /data/{}".\
-        format(','.join([str(i) for i in enu_orgcoord]), ','.join([str(i) for i in rect_geocoords]), f'{os.path.basename(dst_path)}')
-    cmd = 'docker run -it --rm -v {}:/data registry.sensetime.com/sensev2x/hdmap-gen:3e712417 bash -c "{}" '.format(folder_path, docker_cmd)
+    # 生成命令
+    basic_cmd = "cd /work; timeout 5m python genMap.py -enu_orgcoord {} -rect_geocoords {} -sim_interp=true -id_mapping=true; cd -".\
+        format(','.join([str(i) for i in enu_orgcoord]), ','.join([str(i) for i in rect_geocoords]))
 
-    return cmd
+    # docker run模式
+    post_cmd_for_docker_run = basic_cmd + " && cp /work/hdmap.json /data/ && chmod 777 /data/hdmap.json && mv /data/hdmap.json /data/{}".\
+        format(f'{os.path.basename(dst_path)}')
+
+    docker_cmd = 'docker run -it --rm -v {}:/data registry.sensetime.com/sensev2x/hdmap-gen:3e712417 bash -c "{}" '.format(folder_path, post_cmd_for_docker_run)
+
+    # dockdr 内模式
+    post_cmd_in_docker = basic_cmd + " ; mv /work/hdmap.json {}".format(dst_path)
+
+    # 简单判别是否在腾讯地图容器
+    if os.path.exists("/work/genMap.py"):
+        return post_cmd_in_docker
+
+    return docker_cmd
 
 
 def get_tencent_hdmap_from_csv(input_csv, dst_path):

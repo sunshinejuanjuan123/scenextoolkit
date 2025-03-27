@@ -3,9 +3,21 @@ WORKDIR /home/scenextoolkit
 USER root
 
 COPY . /home/scenextoolkit
-    
+
 RUN bash install/install_aoss.sh
 RUN bash install/install_aws.sh
 
 RUN pip3 install -r requirements.txt
 RUN bash install/install_sdk.sh
+
+RUN sads-cli sync private_cloud_ex:s3://scenex-data-3dgs/map/SH-LG_laneline_map_V6.5.5/HDMap.json /opt/senseauto_active/senseauto-map-routes/map/active_map/SH-LG/laneline_map/HDMap.json
+
+RUN pip3 install \
+    numpy==1.24.3 \
+    scipy==1.10.1 \
+    opencv-python==4.7.0.72 \
+    && rm -rf ~/.cache/pip
+
+RUN apt update && apt install -y --no-install-recommends \
+    libgl1 \
+    && rm -rf /var/lib/apt/lists/*

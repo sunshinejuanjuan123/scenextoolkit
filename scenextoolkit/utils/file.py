@@ -54,3 +54,7 @@ def load_dict_data(data_path: str) -> list:
         return list(load_yaml(data_path).values())
     elif data_path.endswith('.jsonl'):
         return load_jsonl(data_path)
+    else:
+        data = json.loads(data_path)
+        assert isinstance(data, dict)
+        return [data]
