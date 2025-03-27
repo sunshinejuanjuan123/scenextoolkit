@@ -303,7 +303,10 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         if uniscene_root is None:
             return False
         proto_time = os.path.getmtime(os.path.join(uniscene_root, "plannerGt/unisceneproto.json"))
-        openx_time = os.path.getmtime(os.path.join(uniscene_root, "simOpenx/agent_list.json"))
+        if not os.path.exists(os.path.join(uniscene_root, "simOpenx/agent_list.json")):
+            openx_time = -1
+        else:
+            openx_time = os.path.getmtime(os.path.join(uniscene_root, "simOpenx/agent_list.json"))
         return proto_time > openx_time
 
 
