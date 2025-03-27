@@ -25,8 +25,8 @@ def cli():
 @cli.command()
 @click.argument('src')
 @click.argument('dst')
-@click.option('--extra')
-def copy(src, dst, extra=""):
+@click.option('--extra', default="")
+def copy(src, dst, extra):
     client = WarpedClient()
     src = client.get_ads_addr(src)
     dst = client.get_ads_addr(dst)
@@ -37,8 +37,8 @@ def copy(src, dst, extra=""):
 @cli.command()
 @click.argument('src')
 @click.argument('dst')
-@click.option('--extra')
-def sync(src, dst, extra=""):
+@click.option('--extra', default="")
+def sync(src, dst, extra):
     client = WarpedClient()
     src = client.get_ads_addr(src)
     dst = client.get_ads_addr(dst)

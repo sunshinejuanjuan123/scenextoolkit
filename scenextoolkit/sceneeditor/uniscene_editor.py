@@ -15,9 +15,11 @@ import numpy as np
 from typing import Callable
 from scipy.spatial.transform import Rotation as R
 
-from scenextoolkit.utils.log import logger
-from scenextoolkit.scenequery.elements import Track
+from mapxtoolkit.utils.transform import Transform
 
+from scenextoolkit.utils.log import logger
+from scenextoolkit.scenequery.elements import Track, ObjectState
+from scenextoolkit.sceneeditor.trajectory import lane_change_tanh
 
 class UnisceneEditor:
     def __init__(self, uniscene_path: str):
@@ -114,30 +116,94 @@ class UnisceneEditor:
                         dlat_func: Callable = None,
                         dyaw_func: Callable = None
                         ):
-        ego_track = Track.from_proto_info(self.uniscene["tracks"][self.uniscene["sdc_track_index"]])
+        enu_origin = self.uniscene["enu_origin"]
+        t = Transform(enu_origin["longitude"], enu_origin["latitude"], enu_origin["elevation"])
+        ego_status = self.uniscene["ego_status"]
+        ego_track_proto = self.uniscene["tracks"][self.uniscene["sdc_track_index"]]
+        ego_track = Track.from_proto_info(ego_track_proto)
 
         transforms = {}
 
+        _, dlons, dlats, dyaws = lane_change_tanh(4, 8, 1.5, 3, 0.1)
+        
         for idx, timestamp in enumerate(self.uniscene["timestamps_seconds"]):
             ego_state = ego_track.get_object_status_by_timestamp(timestamp)
-            if dlon_func is not None:
-                dlon = dlon_func(idx)
-            else:
-                dlon = 0
+            # if dlon_func is not None:
+            #     dlon = dlon_func(idx)
+            # else:
+            #     dlon = 0
 
-            if dlat_func is not None:
-                dlat = dlat_func(idx)
-            else:
-                dlat = 0
+            # if dlat_func is not None:
+            #     dlat = dlat_func(idx)
+            # else:
+            #     dlat = 0
 
-            if dyaw_func is not None:
-                dyaw = dyaw_func(idx)
-            else:
-                dyaw = 0
+            # if dyaw_func is not None:
+            #     dyaw = dyaw_func(idx)
+            # else:
+            #     dyaw = 0
+            idx_s = idx
+            if idx > len(dlons) - 1:
+                idx_s = len(dlons) - 1
+            dlon = dlons[idx_s]
+            dlat = dlats[idx_s]
+            dyaw = dyaws[idx_s]
 
+            # camera shift info
             tran = get_transform(dlon=dlon, dlat=dlat, dyaw=dyaw, enu_trans=ego_state.obj_state_to_transform_matrix)
             transforms[timestamp] = tran.tolist()
 
+            # ego_shift
+            ego_stat = ego_status[idx]
+            old_quat = ego_stat["ego_orientation"]
+            old_pos = ego_stat["ego_position"]
+            ego_world_old = np.eye(4)
+            ego_world_old[:3, :3] = R.from_quat([old_quat["x"], old_quat["y"], old_quat["z"], old_quat["w"]]).as_matrix()
+            ego_world_old[:3, 3] = np.array([old_pos["x"], old_pos["y"], old_pos["z"]])
+            ego_world_new = ego_world_old.copy()
+            ego_world_new[:3, :3] = tran[:3, :3] @ ego_world_new[:3, :3]
+            ego_world_new[:3, 3] = ego_world_new[:3, 3] + tran[:3, 3]
+            # ENU Pose
+            new_quat = R.from_matrix(ego_world_new[:3, :3]).as_quat()
+            new_pos = ego_world_new[:3, 3]
+            ego_stat["ego_orientation"] = {"x": new_quat[0], "y": new_quat[1], "z": new_quat[2], "w": new_quat[3]}
+            ego_stat["ego_position"] = {"x": new_pos[0], "y": new_pos[1], "z": new_pos[2]}
+            # LLH Pose
+            gps_postion = t.ENU2LLH(new_pos)
+            ego_stat["gps_position"] = {"latitude": gps_postion[0], "longitude": gps_postion[1], "elevation": gps_postion[2]}
+            # vel / acc
+            velocity = ego_stat["ego_velocity"]
+            old_velocity = np.array([velocity["x"], velocity["y"], velocity["z"], 0])
+            new_velocity = tran @ old_velocity
+            ego_stat["ego_velocity"] = {"x": new_velocity[0], "y": new_velocity[1], "z": new_velocity[2]}
+
+            acceleration = ego_stat["ego_acceleration"]
+            old_acceleration = np.array([acceleration["x"], acceleration["y"], acceleration["z"], 0])
+            new_acceleration = tran @ old_acceleration
+            ego_stat["ego_acceleration"] = {"x": new_acceleration[0], "y": new_acceleration[1], "z": new_acceleration[2]}
+
+            # ego track
+            track_state = ego_track_proto["object_states"][idx]
+            track_state["center_x"] = new_pos[0]
+            track_state["center_y"] = new_pos[1]
+            track_state["center_z"] = new_pos[2]
+            track_state["heading"] = R.from_quat([new_quat[0], new_quat[1], new_quat[2], new_quat[3]]).as_euler("xyz")[2]
+            track_state["velocity_x"] = new_velocity[0]
+            track_state["velocity_y"] = new_velocity[1]
+            track_state["acceleration_x"] = new_acceleration[0]
+            track_state["acceleration_y"] = new_acceleration[1]
+            track_state["quaternion"] = {"x": new_quat[0], "y": new_quat[1], "z": new_quat[2], "w": new_quat[3]}
+        
+        ego_track_proto = self.uniscene["tracks"][self.uniscene["sdc_track_index"]]
+        ego_track = Track.from_proto_info(ego_track_proto)
+        # Other Track
+        for track in self.uniscene["tracks"]:
+            for index, track_state in enumerate(track["object_states"]):
+                obj = ObjectState.from_proto_info(track_state)
+                ego_obj = ego_track.get_object_status_by_timestamp(obj.timestamp)
+                obj.calulate_state_rel_ego(ego_obj)
+                track["object_states"][index] = obj.get_proto_info()
+                
         self.uniscene["transforms"] = transforms
 
     def save(self, save_path: str = None, indent=None, separators=(',', ':')):
@@ -284,64 +350,89 @@ def test_modify_cutin():
 
 def test_apply_transform():
     from scenextoolkit.scenequery.slicer import uniscene_proto_slicer
-    uniscene_path = "scenextoolkit/sceneeditor/uni.json"
+    uniscene_path = "/mnt/hdd1/render/pvb_200/proto/2025_03_17_14_46_57_pilotGtParser_unisceneproto.json"
     # uniscene_proto_slicer(uniscene_path, slice(40, 160))
 
-    def dlon_func_1(idx):
-        idx = idx + 40
-        if idx <= 60:
-            return 0
-        if idx <= 100:
-            return -(idx - 60) / 2
-        if idx <= 140:
-            return (idx - 140) / 2
-        return 0
+    # def dlon_func_1(idx):
+    #     idx = idx + 40
+    #     if idx <= 60:
+    #         return 0
+    #     if idx <= 100:
+    #         return -(idx - 60) / 2
+    #     if idx <= 140:
+    #         return (idx - 140) / 2
+    #     return 0
 
-    def dlon_func_2(idx):
-        idx = idx + 40
-        if idx <= 60:
-            return 0
-        if idx <= 100:
-            return (idx - 60) / 2
-        if idx <= 140:
-            return -(idx - 140) / 2
-        return 0
+    # def dlon_func_2(idx):
+    #     idx = idx + 40
+    #     if idx <= 60:
+    #         return 0
+    #     if idx <= 100:
+    #         return (idx - 60) / 2
+    #     if idx <= 140:
+    #         return -(idx - 140) / 2
+    #     return 0
 
-    def dlat_func_1(idx):
-        idx = idx + 40
-        if idx <= 60:
-            return 0
-        if idx <= 100:
-            return -(idx - 60) / 10
-        if idx <= 140:
-            return (idx - 140) / 10
-        return 0
+    # def dlat_func_1(idx):
+    #     idx = idx + 40
+    #     if idx <= 60:
+    #         return 0
+    #     if idx <= 100:
+    #         return -(idx - 60) / 10
+    #     if idx <= 140:
+    #         return (idx - 140) / 10
+    #     return 0
 
-    def dlat_func_2(idx):
-        idx = idx + 40
-        if idx <= 60:
-            return 0
-        if idx <= 100:
-            return (idx - 60) / 10
-        if idx <= 140:
-            return -(idx - 140) / 10
-        return 0
+    # def dlat_func_2(idx):
+    #     idx = idx + 40
+    #     if idx <= 60:
+    #         return 0
+    #     if idx <= 100:
+    #         return (idx - 60) / 10
+    #     if idx <= 140:
+    #         return -(idx - 140) / 10
+    #     return 0
+
+    # def dlon_func_1(idx):
+    #     if idx <= 50:
+    #         return 0
+    #     return (idx - 50) / 5
+
+    # def dlat_func_2(idx):
+    #     if idx <= 50:
+    #         return 0
+    #     return min((idx - 50) / 5, 4)
+
+    # def dlon_func_1(idx):
+    #     if idx <= 50:
+    #         return 0
+    #     return (idx - 50) / 4
+
+    # def dlat_func_2(idx):
+    #     if idx <= 120:
+    #         return 0
+    #     return max(-(idx - 120) / 10, -4)
 
     editor = UnisceneEditor(uniscene_path)
-    editor.apply_transform(dlon_func=dlon_func_1)
-    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_back.json"))
+    # editor.apply_transform(dlon_func=dlon_func_1, dlat_func=dlat_func_2)
+    editor.apply_transform()
+    editor.save(save_path=os.path.join(os.path.dirname(uniscene_path), os.path.basename(uniscene_path).replace(".json", "_modify.json")))
 
-    editor = UnisceneEditor(uniscene_path)
-    editor.apply_transform(dlon_func=dlon_func_2)
-    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_forward.json"))
+    # editor = UnisceneEditor(uniscene_path)
+    # editor.apply_transform(dlon_func=dlon_func_1)
+    # editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_back.json"))
 
-    editor = UnisceneEditor(uniscene_path)
-    editor.apply_transform(dlat_func=dlat_func_1)
-    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_right.json"))
+    # editor = UnisceneEditor(uniscene_path)
+    # editor.apply_transform(dlon_func=dlon_func_2)
+    # editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_forward.json"))
 
-    editor = UnisceneEditor(uniscene_path)
-    editor.apply_transform(dlat_func=dlat_func_2)
-    editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_left.json"))
+    # editor = UnisceneEditor(uniscene_path)
+    # editor.apply_transform(dlat_func=dlat_func_1)
+    # editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_right.json"))
+
+    # editor = UnisceneEditor(uniscene_path)
+    # editor.apply_transform(dlat_func=dlat_func_2)
+    # editor.save(save_path=os.path.join(os.path.dirname(editor.uniscene_path), "unisceneproto_modify_left.json"))
 
 
 if __name__ == "__main__":
