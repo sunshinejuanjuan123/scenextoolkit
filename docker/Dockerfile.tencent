@@ -6,6 +6,7 @@ COPY . /home/scenextoolkit
 
 RUN bash install/install_aoss.sh
 RUN bash install/install_aws.sh
+RUN bash install/get_ads_cli.sh
 
 RUN pip3 install -r requirements.txt
 RUN bash install/install_sdk.sh
