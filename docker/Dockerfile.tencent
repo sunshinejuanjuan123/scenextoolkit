@@ -21,4 +21,5 @@ RUN pip3 install \
 
 RUN apt update && apt install -y --no-install-recommends \
     libgl1 \
+    vim \
     && rm -rf /var/lib/apt/lists/*
