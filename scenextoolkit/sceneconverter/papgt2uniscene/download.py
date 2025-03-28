@@ -135,7 +135,17 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
         client.download_file(anno_gt_path, os.path.join(localPath, "pvbGt", "gt.jsonl"))
 
         # 3 下载pvb传感器数据
-        if not PapGt2UnisceneConfig.IS_PRELABEL == 1:
+
+        # check 是否使用pilotGtParser作为传感器
+        usePilotGt = False
+        gt_json = json.loads(open(os.path.join(localPath, "pvbGt", "gt.jsonl"), "r").readlines()[0])
+        if "sensors" in gt_json:
+            usePilotGt = gt_json["sensors"]["cameras"]["center_camera_fov120"]["data_path"].startswith("camera/") or \
+                "/camera/" in gt_json["sensors"]["cameras"]["center_camera_fov120"]["data_path"]
+        if not usePilotGt:
+            anno_path = client.fix_prefix(item["anno"])
+
+        if not usePilotGt:
             client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
             if download_sensor:
                 client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
