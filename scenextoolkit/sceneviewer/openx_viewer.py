@@ -3,7 +3,7 @@
 """
 @Author:
 @Date:
-@Desc: 
+@Desc:
 """
 
 import re
@@ -145,8 +145,8 @@ class ImageLoader(QThread):
 
 
 class MyMainWindow(QMainWindow, Ui_MainWindow):
-    """  
-    主窗口，主进程  
+    """
+    主窗口，主进程
     """
 
     def __init__(self, app, subwindow=None, parent=None):
@@ -203,7 +203,9 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         self.count += 1
 
     def set_lcd(self, interval):
-        ego_velocity = math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"])
+        # ego_velocity = math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"])
+        ego_velocity = math.hypot(self.control_dict[int(interval)]["x"] - self.control_dict[max(0, int(interval) - 1)]["x"],
+                                  self.control_dict[int(interval)]["y"] - self.control_dict[max(0, int(interval) - 1)]["y"]) / 0.1
         yaw = self.control_dict[int(interval)]["yaw"]
         simcipy.actor.mobile.set(0, "VEHICLE", "", "ego",
                                  position=simcipy.Point3d(self.control_dict[int(interval)]["x"], self.control_dict[int(interval)]["y"], 0),
