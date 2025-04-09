@@ -215,7 +215,7 @@ class MyMainWindow(QMainWindow, Ui_MainWindow):
         # self.LCDThrottle.display(int(self.control_dict[interval][0] * 100))
         # self.LCDSteer.display(int(self.control_dict[interval][1] * 180))
         # self.LCDBrake.display(int(self.control_dict[interval][2] * 100))
-        self.LCDSpeed.display(math.hypot(self.control_dict[int(interval)]["speed_x"], self.control_dict[int(interval)]["speed_y"]) * 3.6)
+        self.LCDSpeed.display(ego_velocity * 3.6)
         if int(interval) > 1:
             self.LCDYawrate.display((self.control_dict[int(interval)]["yaw"] - self.control_dict[int(interval) - 1]["yaw"]) / 0.1)
         else:
