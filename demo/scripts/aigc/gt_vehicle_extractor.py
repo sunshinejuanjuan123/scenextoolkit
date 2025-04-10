@@ -129,17 +129,19 @@ def process_one_frame(timestamp, cameras: CamerasObj, images: ImagesObj, scenari
             # cv2.imshow('image', image2)
             # cv2.waitKey(0)
 
-            if (obj_img & blank_image).sum() / obj_img.sum() > 0.2:
+            filtered = False
+            if filtered:
+                if (obj_img & blank_image).sum() / obj_img.sum() > 0.2:
+                    blank_image[miny:maxy, minx:maxx] = 1
+                    continue
+
+                xy_ratio = (maxy - miny) / (maxx - minx)
+                if (xy_ratio > 2 or xy_ratio < 0.5) and (miny == 0 or maxy == image_height - 1 or minx == 0 or maxx == image_width - 1):
+                    continue
+                if (xy_ratio > 4 or xy_ratio < 0.25):
+                    continue
+
                 blank_image[miny:maxy, minx:maxx] = 1
-                continue
-
-            xy_ratio = (maxy - miny) / (maxx - minx)
-            if (xy_ratio > 2 or xy_ratio < 0.5) and (miny == 0 or maxy == image_height - 1 or minx == 0 or maxx == image_width - 1):
-                continue
-            if (xy_ratio > 4 or xy_ratio < 0.25):
-                continue
-
-            blank_image[miny:maxy, minx:maxx] = 1
 
             os.makedirs(os.path.join(target_folder, f"vehicle_imgs_{case_name}", str(obj_id)), exist_ok=True)
             cv2.imwrite(os.path.join(target_folder, f"vehicle_imgs_{case_name}", str(obj_id), str(timestamp) + '_' + camera_name + '.png'), image[miny:maxy, minx:maxx])
