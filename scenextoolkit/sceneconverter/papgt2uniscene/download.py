@@ -13,6 +13,7 @@ import shutil
 
 import json
 
+from scenextoolkit.utils.log import get_uniscene_logger
 from scenextoolkit.utils.time import is_daytime
 from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
@@ -37,8 +38,8 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
 
     # 1 下载传感器数据
     if download_sensor:
-        client.copy_tree_2_local(os.path.join(parser_path, "camera"), os.path.join(save_path, "camera"))
-        client.copy_tree_2_local(os.path.join(parser_path, "lidar"), os.path.join(save_path, "lidar"))
+        client.copy_tree_2_local(os.path.join(parser_path, "camera"), os.path.join(save_path, "camera"), include=["*.png", ".jpg"])
+        client.copy_tree_2_local(os.path.join(parser_path, "lidar"), os.path.join(save_path, "lidar"), include=["*.pcd"])
 
     # 2 下载传感器校准
     client.copy_tree_2_local(os.path.join(parser_path, "calib"), os.path.join(save_path, "calib"))
@@ -117,6 +118,7 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
             raise ValueError("Only convert Day time data")
 
         os.makedirs(localPath, exist_ok=True)
+        logger = get_uniscene_logger(localPath)
         if item["root"] == "":
             item["root"] = parser_s3Path
         with open(os.path.join(localPath, "data-src.json"), "w") as f:
@@ -146,23 +148,25 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
             anno_path = client.fix_prefix(item["anno"])
 
         if not usePilotGt:
+            logger.info("Use sensor data from pvbGt")
             client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
             if download_sensor:
                 client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "cameras"),
-                                         os.path.join(localPath, "pvbGt", "cameras"))
+                                         os.path.join(localPath, "pvbGt", "cameras"), include=["*.png", ".jpg"])
                 client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
-                                         os.path.join(localPath, "pvbGt", "lidar"))
+                                         os.path.join(localPath, "pvbGt", "lidar"), include=["*.pcd"])
             else:
                 for cam in client.list(os.path.join(os.path.dirname(anno_path), "cameras")):
                     client.download_first_object(os.path.join(os.path.dirname(anno_path), "cameras", cam),
                                                  os.path.join(localPath, "pvbGt", "cameras", cam))
         else:
+            logger.info("Use sensor data from pilotGtParser")
             client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "calib"), os.path.join(localPath, "pvbGt", "calib"))
             if download_sensor:
                 client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "camera"),
-                                         os.path.join(localPath, "pvbGt", "camera"))
+                                         os.path.join(localPath, "pvbGt", "camera"), include=["*.png", "*.jpg"])
                 client.copy_tree_2_local(os.path.join(os.path.dirname(anno_path), "lidar"),
-                                         os.path.join(localPath, "pvbGt", "lidar"))
+                                         os.path.join(localPath, "pvbGt", "lidar"), include=["*.pcd"])
             else:
                 for cam in client.list(os.path.join(os.path.dirname(anno_path), "camera")):
                     client.download_first_object(os.path.join(os.path.dirname(anno_path), "camera", cam),

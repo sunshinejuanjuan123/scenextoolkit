@@ -55,11 +55,11 @@ class WarpedClient(Client):
 
         return s3_path
 
-    def copy_tree_2_local(self, src_path, dst_path):
+    def copy_tree_2_local(self, src_path, dst_path, include=[], exclude=[]):
         """
         Copies a tree from S3 to the local file system.
         """
-        self.aws_sync(src_path, dst_path)
+        self.aws_sync(src_path, dst_path, include=include, exclude=exclude)
         return
 
         cluster = src_path.split(":")[0]
@@ -118,7 +118,7 @@ class WarpedClient(Client):
             self.download_file(s3_file_path, os.path.join(dst_path, local_path))
             break
 
-    def aws_sync(self, src_path, dst_path):
+    def aws_sync(self, src_path, dst_path, include=[], exclude=[]):
         """
         Sync a tree between S3 and local file system using the aws cli.
         """
@@ -129,7 +129,18 @@ class WarpedClient(Client):
             cluster = dst_path.split(":")[0]
             dst_path = dst_path.replace(cluster + ":", "")
         prefix_cmd = self.parse_aws_config(cluster)
-        cmd = prefix_cmd + " s3 sync {0} {1}".format(src_path, dst_path)
+
+        if include == [] and exclude == []:
+            extra_cmd = ""
+        else:
+            extra_cmd = "--exclude \'*\' "
+
+        for i in include:
+            extra_cmd += "--include \'{}\' ".format(i)
+        for e in exclude:
+            extra_cmd += "--exclude \'{}\' ".format(e)
+
+        cmd = prefix_cmd + " s3 sync {0} {1} {2}".format(src_path, dst_path, extra_cmd)
         os.system(cmd)
 
     def aws_copy(self, src_path, dst_path, recursive=False):

@@ -579,14 +579,14 @@ class Track(BaseElement):
         for object_state in proto_info['object_states']:
             track._object_states_by_frame[object_state['timestamp']] = ObjectState.from_proto_info(object_state)
             track._object_states_by_frame[object_state['timestamp']].parent = track
-        track._agent_quality = proto_info['agent_quality'] if 'agent_quality' in proto_info else None
-        track._destination = proto_info['destination'] if 'destination' in proto_info else None
-        track._roads_on_route = proto_info['roads_on_route'] if 'roads_on_route' in proto_info else None
-        track._vehicle_light_statu = proto_info['vehicle_light_status'] if 'vehicle_light_status' in proto_info else None
-        track._vehicle_door_statu = proto_info['vehicle_door_status'] if 'vehicle_door_status' in proto_info else None
-        track._pvb_label = proto_info['pvb_label'] if 'pvb_label' in proto_info else "UNKNOWN"
-        track._color_hex = proto_info['color_hex'] if 'color_hex' in proto_info else "UNKNOWN"
-        track._obj_model = proto_info['obj_model'] if 'obj_model' in proto_info else "UNKNOWN"
+        track._agent_quality = proto_info.get('agent_quality', None)
+        track._destination = proto_info.get('destination', None)
+        track._roads_on_route = proto_info.get('roads_on_route', None)
+        track._vehicle_light_statu = proto_info.get('vehicle_light_status', None)
+        track._vehicle_door_statu = proto_info.get('vehicle_door_status', None)
+        track._pvb_label = proto_info.get('pvb_label', "UNKNOWN")
+        track._color_hex = proto_info.get('color_hex', "UNKNOWN")
+        track._obj_model = proto_info.get('obj_model', "UNKNOWN")
         return track
 
     def get_proto_info(self):

@@ -17,6 +17,7 @@ from PIL import Image
 from scipy.spatial.transform import Rotation
 from mapxtoolkit.utils.transform import Transform
 
+from scenextoolkit.utils.log import get_uniscene_logger
 from scenextoolkit.utils.file import load_jsonl, save_json, load_json
 from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_datetime_from_mstimestamp, get_yaw_from_azimuth
 from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
@@ -73,6 +74,36 @@ def parser_ego_state_fro_csv(csv_data: pd.DataFrame, use_GCJ02: bool = False):
         llh = [csv_data["log(deg)"][i], csv_data["lat(deg)"][i], csv_data["alt(m)"][i]]
         enu_velocity = [csv_data["ve(m/s)"][i], csv_data["vn(m/s)"][i], csv_data["vu(m/s)"][i]]
         rpy = [csv_data["roll(rad)"][i], csv_data["pitch(rad)"][i], csv_data["yaw(rad)"][i]]
+        if PapGt2UnisceneConfig.USE_AZIMUTH:
+            rpy[-1] = get_yaw_from_azimuth(rpy[-1])
+        velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
+
+        result[timestammp] = {
+            "llh": Transform().WGS2GCJ(list(llh)) if use_GCJ02 else list(llh),
+            "velocity": list(velocity),  # 无需转换
+            "enu_velocity": list(enu_velocity),  # 无需转换
+            "pose": list(rpy)
+        }
+    return result
+
+
+def parser_ego_state_fro_csv_slam(csv_data: pd.DataFrame, use_GCJ02: bool = False):
+    """从csv中解析出 ego_state:
+    llh: 经纬度坐标
+    velocity: 速度  主车坐标系下的速度
+    pose: 姿态   rpy
+
+    # 输入:
+    timestamp, lat, lon, height, roll, pitch, yaw
+    1743669362227354480	31.3387170523599 121.264591442037 14.4772086059675 0.022241010065712 0.013127746162564 2.54428185801468
+    """
+    result = {}
+
+    for i in range(1, len(csv_data)):
+        timestammp = csv_data["timestamp"][i] // int(1e6)
+        llh = [csv_data["lon"][i], csv_data["lat"][i], csv_data["height"][i]]
+        enu_velocity = [.0, .0, .0]
+        rpy = [csv_data["roll"][i], csv_data["pitch"][i], csv_data["yaw"][i]]
         if PapGt2UnisceneConfig.USE_AZIMUTH:
             rpy[-1] = get_yaw_from_azimuth(rpy[-1])
         velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
@@ -247,9 +278,24 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
     try:
 
         """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
+        logger = get_uniscene_logger(root_path)
+
         parser_path = os.path.join(root_path, "pilotGtParser")
         pvb_path = os.path.join(root_path, "pvbGt")
-        csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+
+        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")):
+            logger.info("using slam pose")
+            csv_path = os.path.join(parser_path, "ved", "slam_pose.csv")
+            csv_data = pd.read_csv(csv_path)
+            # 获取索引
+            gps_result = parser_ego_state_fro_csv_slam(csv_data)
+        else:
+            logger.info("using bynav_inspva")
+            csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+            csv_data = pd.read_csv(csv_path)
+            # 获取索引
+            gps_result = parser_ego_state_fro_csv(csv_data)
+
         anno_path = os.path.join(pvb_path, "gt.jsonl")
         save_path = os.path.join(root_path, "plannerGt", "unisceneproto.json")
 
@@ -269,14 +315,10 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
 
         init = False
 
-        csv_data = pd.read_csv(csv_path)
         anno_gts = load_jsonl(anno_path)
 
         if anno_slice is not None:
             anno_gts = anno_gts[anno_slice]
-
-        # 获取索引
-        gps_result = parser_ego_state_fro_csv(csv_data)
 
         # 将 每个 anno_gt 找到 csv_data 中的 最近的时间戳
         timestamp_np = np.array(list(gps_result.keys()))
@@ -300,7 +342,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
             gps_enu_velocity = gps_data["enu_velocity"]
             line_enu_velocity = frame_data["ego_velocity"]
             if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD or timestamp_diff.min() > 300:
-                print("skip frame", gps_enu_velocity, line_enu_velocity)
+                logger.info("skip frame", gps_enu_velocity, line_enu_velocity)
                 continue
 
             timestamp_uni = frame_data["timestamp"] / 1e9 if frame_data["timestamp"] > int(1e18) else int(frame_data["timestamp"] / 1e3)
