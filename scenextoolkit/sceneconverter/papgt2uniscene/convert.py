@@ -104,8 +104,6 @@ def parser_ego_state_fro_csv_slam(csv_data: pd.DataFrame, use_GCJ02: bool = Fals
         llh = [csv_data["lon"][i], csv_data["lat"][i], csv_data["height"][i]]
         enu_velocity = [.0, .0, .0]
         rpy = [csv_data["roll"][i], csv_data["pitch"][i], csv_data["yaw"][i]]
-        if PapGt2UnisceneConfig.USE_AZIMUTH:
-            rpy[-1] = get_yaw_from_azimuth(rpy[-1])
         velocity = calculate_body_velocity(enu_velocity, rpy[0], rpy[1], rpy[2])
 
         result[timestammp] = {
