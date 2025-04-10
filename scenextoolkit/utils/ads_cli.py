@@ -47,6 +47,17 @@ def sync(src, dst, extra):
 
 
 @cli.command()
+@click.argument('src')
+@click.argument('dst')
+def demo(src, dst):
+    client = WarpedClient()
+    src = client.get_ads_addr(src)
+    dst = client.get_ads_addr(dst)
+    cmd = "{CLI} cp {src} {dst}".format(CLI=ADS_PATH, src=src, dst=dst)
+    print(cmd)
+
+
+@cli.command()
 @click.argument('address')
 def remove(address):
     client = WarpedClient()

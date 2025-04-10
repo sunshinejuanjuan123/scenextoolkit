@@ -445,7 +445,11 @@ def process_scenes_by_folder(root_path: str, use_multithread: bool = False, s3_p
 
 if __name__ == "__main__":
 
-    root_path = "/data/pvbconverter_test/uniscene"
+    root_path = "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT"
+
+    # # set productline
+    # from scenextoolkit.config.sceneconverter import update_productline
+    # update_productline("papgt_prelabel")
 
     # sequential processing for testing
 
@@ -453,5 +457,8 @@ if __name__ == "__main__":
         if os.path.isdir(os.path.join(root_path, case)):
 
             print("Processing:", case)
+
+            # # mock hdmap
+            # os.system(f'cp {os.path.join(root_path, "clip_hdmap.json")} {os.path.join(root_path, case, "pilotGtParser/clip_hdmap.json")}')
 
             process_one_scene_papgt2uniscene(os.path.join(root_path, case))
