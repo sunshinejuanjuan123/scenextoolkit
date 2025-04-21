@@ -44,4 +44,12 @@ if __name__ == '__main__':
     ]
     output_file = "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_15_38_59_success_left_right/plannerGt/unisceneproto.json"
 
+    input_files = [
+        "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_16_02_27_AutoCollect_pilotGtParser/plannerGt/unisceneproto.json",
+        "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_16_06_40_AutoCollect_pilotGtParser/plannerGt/unisceneproto.json",
+        "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_16_10_15_AutoCollect_pilotGtParser/plannerGt/unisceneproto.json",
+        "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_16_22_22_AutoCollect_pilotGtParser/plannerGt/unisceneproto.json",
+    ]
+    output_file = "/data/e2e/PVB_CHEZHAN_DEMO_18CASE_OPT_coor/2025_04_03_16_02_27_pass_left_right_break/plannerGt/unisceneproto.json"
+
     uniscene_proto_combiner(input_files, output_file)
