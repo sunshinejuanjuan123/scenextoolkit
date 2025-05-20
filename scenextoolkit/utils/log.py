@@ -43,6 +43,10 @@ def get_uniscene_logger(uniscene_root):
     file_handler = logging.FileHandler(os.path.join(uniscene_root, "log/scenex.txt"))
     file_handler.setFormatter(file_formatter)
     logger = logging.getLogger(uniscene_name)
+
+    for handler in logger.handlers:
+        handler.close()
+
     logger.handlers.clear()
     logger.addHandler(file_handler)
     return logger
