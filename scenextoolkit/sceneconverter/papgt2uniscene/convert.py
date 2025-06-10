@@ -274,6 +274,12 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
 
     try:
+        # if "_convert_failure" in root_path:
+        #     new_path = root_path.replace("_convert_failure", "")
+        #     os.rename(root_path, new_path)
+        #     root_path = new_path
+        # else:
+        #     return
 
         """获取meta_json，然后从中得到inspva的路径，然后得到inspva的数据"""
         logger = get_uniscene_logger(root_path)

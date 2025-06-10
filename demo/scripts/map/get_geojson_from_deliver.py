@@ -28,16 +28,28 @@ default_feature = {
 }
 
 clips = load_dict_data(src_jsonl)
+if isinstance(clips[0], str):
+    # new format patch
+    new_delivery = []
+    for s3_sub_delivery in clips:
+        new_delivery.append(json.loads(client.get(client.fix_prefix(s3_sub_delivery)))[0])
+    clips = new_delivery
 
 
 def single_clip_process(item: dict) -> dict:
 
     try:
 
-        datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
-            item["meta_json"].replace("meta.json", "data-tag.json"))))
+        # datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
+        #     item["meta_json"].replace("meta.json", "data-tag.json"))))
 
-        parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+        # parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
+        # parser_name = parser_s3Path.split("/")[-1]
+
+        datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
+            item["meta_json"])))
+
+        parser_s3Path = client.fix_prefix(datatag_json["data_parsed"])
         parser_name = parser_s3Path.split("/")[-1]
 
         if client.contains(os.path.join(parser_s3Path, "ved", "bynav_inspva.csv")):
@@ -46,11 +58,15 @@ def single_clip_process(item: dict) -> dict:
             csv_iofile = client.get_text_file_by_s3_key(os.path.join(parser_s3Path, "ved", "nav_inspva.csv"))
 
         csv_data = pd.read_csv(csv_iofile)
-        ego_state = parser_ego_state_fro_csv(csv_data, True)
+        ego_state = parser_ego_state_fro_csv(csv_data, False)
 
         feature = deepcopy(default_feature)
         feature['properties']['name'] = parser_name
         feature['properties']['data-tag'] = json.dumps(item)
+
+        if ego_state[sorted(ego_state.keys())[0]]["llh"][0] < 10 or ego_state[sorted(ego_state.keys())[0]]["llh"][1] < 10:
+            raise ValueError("The ego vehicle is not in China")
+
         for timestamp in sorted(ego_state.keys())[::100]:
             feature['geometry']['coordinates'].append(ego_state[timestamp]["llh"])
 

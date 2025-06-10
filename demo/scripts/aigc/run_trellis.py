@@ -166,6 +166,7 @@ def main():
             "[Comfy3D] Gaussian Splatting Orbit Renderer"
         ]()
         saveimage = NODE_CLASS_MAPPINGS["SaveImage"]()
+        saveimage.output_dir = output_path
 
         for vehicle_name in os.listdir(input_path):
             print(f"running vehicle: {vehicle_name}")

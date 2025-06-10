@@ -201,6 +201,14 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
             SenseautoHDMap.force_target_map = True
 
     yaml_dict = load_dict_data(yaml_path)
+
+    if isinstance(yaml_dict[0], str):
+        # new format patch
+        new_delivery = []
+        for s3_sub_delivery in yaml_dict:
+            new_delivery.append(json.loads(client.get(client.fix_prefix(s3_sub_delivery)))[0])
+        yaml_dict = new_delivery
+
     if not use_multithread:
         for item in yaml_dict:
             download_papgt_data(item, save_path, client, True)
