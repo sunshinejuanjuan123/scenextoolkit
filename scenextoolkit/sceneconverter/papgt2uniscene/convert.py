@@ -287,7 +287,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         parser_path = os.path.join(root_path, "pilotGtParser")
         pvb_path = os.path.join(root_path, "pvbGt")
 
-        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")):
+        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")) and PapGt2UnisceneConfig.USE_LIDAR_POSE == True:
             logger.info("using slam pose")
             csv_path = os.path.join(parser_path, "ved", "slam_pose.csv")
             csv_data = pd.read_csv(csv_path)
@@ -346,7 +346,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
             gps_enu_velocity = gps_data["enu_velocity"]
             line_enu_velocity = frame_data["ego_velocity"]
             if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD or timestamp_diff.min() > 300:
-                logger.info("skip frame", gps_enu_velocity, line_enu_velocity)
+                logger.info("skip frame" + repr(gps_enu_velocity) + repr(line_enu_velocity))
                 continue
 
             timestamp_uni = frame_data["timestamp"] / 1e9 if frame_data["timestamp"] > int(1e18) else int(frame_data["timestamp"] / 1e3)

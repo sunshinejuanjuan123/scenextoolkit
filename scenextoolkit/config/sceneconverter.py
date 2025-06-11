@@ -11,6 +11,7 @@ class PapGt2UnisceneConfig:
     IS_PRELABEL: int
     EGO_PVB_LABEL: str
     DAYTIME_ONLY: bool
+    USE_LIDAR_POSE: bool
 
     @staticmethod
     def default():
@@ -25,13 +26,14 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.IS_PRELABEL = 0
         PapGt2UnisceneConfig.EGO_PVB_LABEL = "VEHICLE_CAR"
         PapGt2UnisceneConfig.DAYTIME_ONLY = False
+        PapGt2UnisceneConfig.USE_LIDAR_POSE = True
 
     @staticmethod
     def papgt_prelabel():
         PapGt2UnisceneConfig.default()
         PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD = 9999.0
         PapGt2UnisceneConfig.IS_PRELABEL = 1
-    
+
     @staticmethod
     def zhiji_papgt():
         PapGt2UnisceneConfig.default()
@@ -68,6 +70,9 @@ def update_productline(productline: str, filters=[]):
 
     if "daytime" in filters:
         PapGt2UnisceneConfig.DAYTIME_ONLY = True
+
+    if "no_lidar_pose" in filters:
+        PapGt2UnisceneConfig.USE_LIDAR_POSE = False
 
 
 update_productline("")
