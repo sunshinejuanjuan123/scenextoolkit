@@ -60,6 +60,8 @@ def download_parser_data(parser_path: str, save_path: str, client: WarpedClient,
     if is_in_sensetime_hdmap_boundary(os.path.join(save_path, "ved", "bynav_inspva.csv")) or SenseautoHDMap.force_target_map is True:
         get_sensetime_hdmap(os.path.join(save_path, "ved", "bynav_inspva.csv"), dst_path=os.path.join(save_path, "clip_hdmap.json"))
     else:
+        # shutil.copy("/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/waichdmap.json", os.path.join(save_path, "clip_hdmap.json"))
+        # hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
         if client.contains(os.path.join(parser_path, "clip_hdmap.json")):
             client.download_file(os.path.join(parser_path, "clip_hdmap.json"), os.path.join(save_path, "clip_hdmap.json"))
             hdmap_tencent_to_sensetime(os.path.join(save_path, "clip_hdmap.json"))
@@ -110,7 +112,7 @@ def download_papgt_data(item: dict, save_path: str, client: WarpedClient, downlo
             parser_s3Path = client.fix_prefix(datatag_json["data_parsed"])
             anno_path = os.path.join(parser_s3Path, "dummyfile.txt")
 
-        parser_name = parser_s3Path.split("/")[-1]
+        parser_name = parser_s3Path.split("/")[-1] + "_" + item["anno"].split("/")[-1].split(".")[0]
         localPath = os.path.join(save_path, parser_name)
         pvbLocalPath = os.path.join(localPath, "pvbGt")
 
@@ -206,7 +208,7 @@ def download_papgt_scene_by_yaml(yaml_path: str, save_path: str, aoss_conf_path:
         # new format patch
         new_delivery = []
         for s3_sub_delivery in yaml_dict:
-            new_delivery.append(json.loads(client.get(client.fix_prefix(s3_sub_delivery)))[0])
+            new_delivery.extend(json.loads(client.get(client.fix_prefix(s3_sub_delivery))))
         yaml_dict = new_delivery
 
     if not use_multithread:

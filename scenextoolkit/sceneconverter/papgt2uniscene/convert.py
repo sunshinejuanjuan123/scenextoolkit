@@ -270,8 +270,11 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 # EgoObjectState: 油刹转 ego_acceleration gear ego_vehicle_light takeover
 ##############################################
 
+from shapely.geometry import Point, Polygon
+
+
 @exception_handler
-def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None), boundary=None):
 
     try:
         # if "_convert_failure" in root_path:
@@ -327,6 +330,12 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         # 将 每个 anno_gt 找到 csv_data 中的 最近的时间戳
         timestamp_np = np.array(list(gps_result.keys()))
 
+        # gcj_bourderline = [[121.174488656357383, 31.266998079785207], [121.178476815330185, 31.270781226178375], [121.180197197632197, 31.268749307750067], [
+        #     121.177538424983666, 31.263936694815648], [121.176318517533161, 31.263909957391526], [121.174504296196503, 31.266957974947299], [121.174488656357383, 31.266998079785207]]
+        # wgs_bourderline = [Transform().GCJ2WGS(llh + [0]) for llh in gcj_bourderline]
+        if not boundary == None:
+            wgs_polygon = Polygon(boundary)
+
         for frame_data in anno_gts:
 
             if "valid" in frame_data and not frame_data["valid"]:
@@ -347,6 +356,16 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
             line_enu_velocity = frame_data["ego_velocity"]
             if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD or timestamp_diff.min() > 300:
                 logger.info("skip frame" + repr(gps_enu_velocity) + repr(line_enu_velocity))
+                continue
+
+            wgs_llh = Point(gps_data["llh"])
+            if not boundary == None:
+                if not wgs_polygon.contains(wgs_llh):
+                    logger.info("skip frame out of bourder")
+                    continue
+            # 按需跳过静止帧
+            if not boundary == None and (frame_data["ego_velocity"][0]**2 + frame_data["ego_velocity"][1]**2) ** 0.5 < 1.0:
+                logger.info("skip frame freezing")
                 continue
 
             timestamp_uni = frame_data["timestamp"] / 1e9 if frame_data["timestamp"] > int(1e18) else int(frame_data["timestamp"] / 1e3)

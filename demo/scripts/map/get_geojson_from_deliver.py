@@ -12,6 +12,8 @@ from scenextoolkit.utils.aoss import WarpedClient
 from scenextoolkit.utils.file import load_dict_data
 from scenextoolkit.sceneconverter.papgt2uniscene.convert import parser_ego_state_fro_csv
 
+from mapxtoolkit.utils.transform import Transform
+
 src_jsonl = sys.argv[1]
 dst_geojson = sys.argv[2]
 
@@ -32,7 +34,7 @@ if isinstance(clips[0], str):
     # new format patch
     new_delivery = []
     for s3_sub_delivery in clips:
-        new_delivery.append(json.loads(client.get(client.fix_prefix(s3_sub_delivery)))[0])
+        new_delivery.extend(json.loads(client.get(client.fix_prefix(s3_sub_delivery))))
     clips = new_delivery
 
 
@@ -45,7 +47,7 @@ def single_clip_process(item: dict) -> dict:
 
         # parser_s3Path = client.fix_prefix(datatag_json["father_data_link"])
         # parser_name = parser_s3Path.split("/")[-1]
-
+        tf = Transform()
         datatag_json = json.load(client.get_text_file_by_s3_key(client.fix_prefix(
             item["meta_json"])))
 
@@ -68,7 +70,7 @@ def single_clip_process(item: dict) -> dict:
             raise ValueError("The ego vehicle is not in China")
 
         for timestamp in sorted(ego_state.keys())[::100]:
-            feature['geometry']['coordinates'].append(ego_state[timestamp]["llh"])
+            feature['geometry']['coordinates'].append(tf.WGS2GCJ(ego_state[timestamp]["llh"]))
 
         return feature
 
