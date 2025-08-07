@@ -1,3 +1,15 @@
+#!/usr/bin/python3
+# -*- coding:utf-8 -*-
+'''
+@Author: zhangjiahao1@senseauto.com
+@Date: 2025/08/07 10:20:10
+@Desc:
+
+    从手工选取qgis中获取相交的轨迹
+
+'''
+
+
 import os
 import json
 import glob
