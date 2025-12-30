@@ -28,6 +28,61 @@ from scenextoolkit.utils.exception import exception_handler
 from scenextoolkit.scenequery.elements import Camera
 from scenextoolkit.utils.distortion_mask import generate_dist_mask
 
+from shapely.geometry import Point, Polygon
+
+
+def normalize_data_path(data_path: str, sensor_type: str = "camera") -> str:
+    """
+    标准化数据路径,移除 S3 前缀,提取相对路径
+    
+    Args:
+        data_path: 原始数据路径,可能包含 S3 前缀或相对路径
+        sensor_type: 传感器类型 ("camera", "cameras", "lidar")
+    
+    Returns:
+        标准化后的相对路径 (如: "camera/center_camera_fov120/xxx.jpg")
+    
+    Examples:
+        >>> normalize_data_path("ad_system_common_auto:s3://.../camera/center_camera_fov120/1.jpg")
+        'camera/center_camera_fov120/1.jpg'
+        >>> normalize_data_path("camera/center_camera_fov120/1.jpg")
+        'camera/center_camera_fov120/1.jpg'
+    """
+    # 如果路径已经是相对路径格式,直接返回
+    if not ("s3://" in data_path or ":" in data_path):
+        # 已经是相对路径,可能需要简化
+        if PapGt2UnisceneConfig.IS_PRELABEL and "/" in data_path:
+            # 对于预标注数据,提取最后3个部分
+            parts = data_path.split("/")
+            if len(parts) > 3:
+                return "/".join(parts[-3:])
+        return data_path
+    
+    # 包含 S3 前缀,需要提取相对路径
+    parts = data_path.split("/")
+    
+    # 查找传感器类型关键字的位置
+    sensor_keywords = ["camera", "cameras", "lidar"]
+    sensor_idx = -1
+    
+    for idx, part in enumerate(parts):
+        if part in sensor_keywords:
+            sensor_idx = idx
+            break
+    
+    # 如果找到传感器关键字,从该位置开始提取
+    if sensor_idx >= 0:
+        result = "/".join(parts[sensor_idx:])
+        return result
+    
+    # 如果没找到关键字,尝试提取最后 N 个部分
+    if len(parts) >= 3:
+        result = "/".join(parts[-3:])
+        return result
+    
+    # 兜底:返回原路径
+    return data_path
+
 
 def calculate_body_velocity(global_velocity: np.ndarray, roll: float, pitch: float, yaw: float):
     """
@@ -67,6 +122,21 @@ def parser_ego_state_fro_csv(csv_data: pd.DataFrame, use_GCJ02: bool = False):
     gps_time gps_seconds lat(deg) log(deg) alt(m) vn(m/s) ve(m/s) vu(m/s) roll(rad) pitch(rad) yaw(rad) ins_status
     2024-07-13 22:33:15.999	1405377196	31.3387170523599	121.264591442037	14.4772086059675	-5.41583843143189	3.5905701480687	-0.00550986510367	0.022241010065712	0.013127746162564	2.54428185801468	INS_SOLUTION_GOOD
     """
+    # 兼容不同的列名格式
+    column_mapping = {}
+    columns = csv_data.columns.tolist()
+    
+    # 时间列兼容性
+    if "gps_time" not in columns:
+        for possible_time_col in ["timestamp", "time", "gps_seconds"]:
+            if possible_time_col in columns:
+                column_mapping["gps_time"] = possible_time_col
+                break
+    
+    # 如果找到映射,重命名列
+    if column_mapping:
+        csv_data = csv_data.rename(columns=column_mapping)
+    
     result = {}
 
     for i in range(1, len(csv_data)):
@@ -121,12 +191,26 @@ def papgt_sensor_info_init(data_dict: dict, pvb_path: str, frame_data: dict):
     data_dict["cameras"] = {}
     for i, (cam_name, cam_info) in enumerate(frame_data["sensors"]["cameras"].items()):
 
-        if PapGt2UnisceneConfig.IS_PRELABEL:
-            cam_info["data_path"] = os.path.join(*cam_info["data_path"].split("/")[-3:])
+        # 使用统一的路径标准化函数
+        original_path = cam_info["data_path"]
+        data_path = normalize_data_path(original_path, "camera")
+        
+        cam_info["data_path"] = data_path
+        folder = "/".join(os.path.join(pvb_path, data_path).split("/")[:-1])
+        
+        if not os.path.exists(folder):
+            print(f"[ERROR] Camera {cam_name}: 文件夹不存在")
+            print(f"[DEBUG]   原始路径: {original_path}")
+            print(f"[DEBUG]   标准化路径: {data_path}")
+            print(f"[DEBUG]   pvb_path: {pvb_path}")
+            print(f"[DEBUG]   完整路径: {folder}")
+            raise FileNotFoundError(f"Camera folder not found: {folder}")
+        
+        folder_files = os.listdir(folder)
+        if not folder_files:
+            raise FileNotFoundError(f"Camera folder is empty: {folder}")
 
-        folder = "/".join(os.path.join(pvb_path, cam_info["data_path"]).split("/")[:-1])
-
-        img = Image.open(os.path.join(folder, os.listdir(folder)[0]))
+        img = Image.open(os.path.join(folder, folder_files[0]))
 
         cam_obj = Camera.from_pvbgt(i, cam_name, cam_info, img.size[0], img.size[1])
 
@@ -154,19 +238,22 @@ def papgt_sensor_frame_extract(data_dict: dict, frame_data: dict, sensor_frame_i
     for cam in frame_data["sensors"]["cameras"].keys():
         cam_obj = Camera.from_pvbgt(data_dict["cameras"][cam]["camera_id"], cam, frame_data["sensors"]["cameras"][cam],
                                     data_dict["cameras"][cam]["width"], data_dict["cameras"][cam]["height"])
-        if PapGt2UnisceneConfig.IS_PRELABEL:
-            frame_data["sensors"]["cameras"][cam]["data_path"] = os.path.join(*frame_data["sensors"]["cameras"][cam]["data_path"].split("/")[-3:])
+        
+        # 使用统一的路径标准化函数
+        data_path = normalize_data_path(frame_data["sensors"]["cameras"][cam]["data_path"], "camera")
+        frame_data["sensors"]["cameras"][cam]["data_path"] = data_path
 
         sensor_frame["camera_data"].append({"sensor_id": data_dict["cameras"][cam]["camera_id"],
-                                            "file_path": os.path.join("pvbGt", frame_data["sensors"]["cameras"][cam]["data_path"]),
+                                            "file_path": os.path.join("pvbGt", data_path),
                                             "camera": cam_obj.get_proto_info()})
     sensor_frame["lidar_data"] = []
     for lidar in frame_data["sensors"]["lidar"].keys():
-        if PapGt2UnisceneConfig.IS_PRELABEL:
-            frame_data["sensors"]["lidar"][lidar]["data_path"] = os.path.join(*frame_data["sensors"]["lidar"][lidar]["data_path"].split("/")[-3:])
+        # 使用统一的路径标准化函数
+        data_path = normalize_data_path(frame_data["sensors"]["lidar"][lidar]["data_path"], "lidar")
+        frame_data["sensors"]["lidar"][lidar]["data_path"] = data_path
 
         sensor_frame["lidar_data"].append({"sensor_id": data_dict["lidars"][lidar]["lidar_id"],
-                                           "file_path": os.path.join("pvbGt", frame_data["sensors"]["lidar"][lidar]["data_path"])})
+                                           "file_path": os.path.join("pvbGt", data_path)})
     data_dict["sensor_frames"].append(sensor_frame)
 
 
@@ -271,7 +358,7 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 ##############################################
 
 @exception_handler
-def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None)):
+def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None), boundary=None):
 
     try:
 
@@ -281,7 +368,8 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         parser_path = os.path.join(root_path, "pilotGtParser")
         pvb_path = os.path.join(root_path, "pvbGt")
 
-        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")):
+        # 检查是否使用 SLAM 位姿（如果配置启用且文件存在）
+        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")) and PapGt2UnisceneConfig.USE_LIDAR_POSE == True:
             logger.info("using slam pose")
             csv_path = os.path.join(parser_path, "ved", "slam_pose.csv")
             csv_data = pd.read_csv(csv_path)
@@ -321,6 +409,10 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         # 将 每个 anno_gt 找到 csv_data 中的 最近的时间戳
         timestamp_np = np.array(list(gps_result.keys()))
 
+        # 初始化边界检查（如果提供了 boundary）
+        if boundary is not None:
+            wgs_polygon = Polygon(boundary)
+
         for frame_data in anno_gts:
 
             if "valid" in frame_data and not frame_data["valid"]:
@@ -340,7 +432,21 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
             gps_enu_velocity = gps_data["enu_velocity"]
             line_enu_velocity = frame_data["ego_velocity"]
             if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD or timestamp_diff.min() > 300:
-                logger.info("skip frame", gps_enu_velocity, line_enu_velocity)
+            # if np.linalg.norm(np.array(gps_enu_velocity) - np.array(line_enu_velocity)) > PapGt2UnisceneConfig.SPEED_ERR_THRESHOLD or timestamp_diff.min() > 2000:
+                logger.info("skip frame " + repr(gps_enu_velocity) + " " + repr(line_enu_velocity))
+                continue
+
+            # 边界检查：跳过边界外的帧
+            if boundary is not None:
+                wgs_llh = Point(gps_data["llh"][:2])  # 只使用经纬度
+                if not wgs_polygon.contains(wgs_llh):
+                    logger.info("skip frame out of boundary")
+                    continue
+            
+            # 按需跳过静止帧（速度小于阈值，硬编码 1.0 m/s）
+            ego_speed = (frame_data["ego_velocity"][0]**2 + frame_data["ego_velocity"][1]**2) ** 0.5
+            if boundary is not None and ego_speed < 1.0:
+                logger.info(f"skip frame freezing (speed={ego_speed:.2f} m/s)")
                 continue
 
             timestamp_uni = frame_data["timestamp"] / 1e9 if frame_data["timestamp"] > int(1e18) else int(frame_data["timestamp"] / 1e3)
@@ -350,16 +456,86 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
                 init = True
                 # t = Transform(*gps_data["llh"])
                 # use clip_map enu_origin
+                
+                #  修改: 优先使用全局统一地图,确保所有 case 的 ENU 原点一致
                 clipmap_file = os.path.join(parser_path, "clip_hdmap.json")
-                if os.path.exists(clipmap_file):
-                    enu_origin = load_json(clipmap_file)["value0"]["header"]["origin"]
-                    data_dict["enu_origin"] = {
-                        "longitude": enu_origin["lon"],
-                        "latitude": enu_origin["lat"],
-                        "elevation": enu_origin["height"]
-                    }
-                    t = Transform(origin_lon=enu_origin["lon"], origin_lat=enu_origin["lat"], origin_height=enu_origin["height"])
+                
+                # 优先级: 全局地图 > 本地地图 > 第一帧GPS
+                if PapGt2UnisceneConfig.USE_GLOBAL_HDMAP and os.path.exists(PapGt2UnisceneConfig.GLOBAL_HDMAP_PATH):
+                    try:
+                        print(f"[INFO] 使用全局统一地图: {PapGt2UnisceneConfig.GLOBAL_HDMAP_PATH}")
+                        clip_map_data = load_json(PapGt2UnisceneConfig.GLOBAL_HDMAP_PATH)
+                        enu_origin = clip_map_data["value0"]["header"]["origin"]
+                        data_dict["enu_origin"] = {
+                            "longitude": enu_origin["lon"],
+                            "latitude": enu_origin["lat"],
+                            "elevation": enu_origin.get("height", 0)
+                        }
+                        t = Transform(origin_lon=enu_origin["lon"], 
+                                    origin_lat=enu_origin["lat"], 
+                                    origin_height=enu_origin.get("height", 0))
+                        print(f"[INFO] 全局统一ENU原点: lon={enu_origin['lon']:.9f}, lat={enu_origin['lat']:.9f}")
+                    except Exception as e:
+                        print(f"[WARNING] 全局地图读取失败: {e}, 降级使用本地地图或GPS")
+                        # 降级到本地地图或GPS
+                        if os.path.exists(clipmap_file):
+                            try:
+                                clip_map_data = load_json(clipmap_file)
+                                enu_origin = clip_map_data["value0"]["header"]["origin"]
+                                data_dict["enu_origin"] = {
+                                    "longitude": enu_origin["lon"],
+                                    "latitude": enu_origin["lat"],
+                                    "elevation": enu_origin.get("height", 0)
+                                }
+                                t = Transform(origin_lon=enu_origin["lon"], 
+                                            origin_lat=enu_origin["lat"], 
+                                            origin_height=enu_origin.get("height", 0))
+                                print(f"[INFO] 使用本地 clip_hdmap.json 中的ENU原点: lon={enu_origin['lon']:.9f}, lat={enu_origin['lat']:.9f}")
+                            except Exception as e2:
+                                print(f"[WARNING] 本地地图格式错误: {e2}, 使用第一帧GPS作为ENU原点")
+                                enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
+                                data_dict["enu_origin"] = {
+                                    "longitude": enu_origin[0],
+                                    "latitude": enu_origin[1],
+                                    "elevation": enu_origin[2]
+                                }
+                                t = Transform(*enu_origin)
+                        else:
+                            print("[WARNING] 未找到本地 clip_hdmap.json, 使用第一帧GPS作为ENU原点")
+                            enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
+                            data_dict["enu_origin"] = {
+                                "longitude": enu_origin[0],
+                                "latitude": enu_origin[1],
+                                "elevation": enu_origin[2]
+                            }
+                            t = Transform(*enu_origin)
+                elif os.path.exists(clipmap_file):
+                    # 如果全局地图不存在或未启用,使用本地地图
+                    try:
+                        print(f"[INFO] 使用本地地图: {clipmap_file}")
+                        clip_map_data = load_json(clipmap_file)
+                        enu_origin = clip_map_data["value0"]["header"]["origin"]
+                        data_dict["enu_origin"] = {
+                            "longitude": enu_origin["lon"],
+                            "latitude": enu_origin["lat"],
+                            "elevation": enu_origin.get("height", 0)
+                        }
+                        t = Transform(origin_lon=enu_origin["lon"], 
+                                    origin_lat=enu_origin["lat"], 
+                                    origin_height=enu_origin.get("height", 0))
+                        print(f"[INFO] 使用 clip_hdmap.json 中的ENU原点: lon={enu_origin['lon']:.9f}, lat={enu_origin['lat']:.9f}")
+                    except Exception as e:
+                        print(f"[WARNING] clip_hdmap.json 格式错误: {e}, 使用第一帧GPS作为ENU原点")
+                        enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
+                        data_dict["enu_origin"] = {
+                            "longitude": enu_origin[0],
+                            "latitude": enu_origin[1],
+                            "elevation": enu_origin[2]
+                        }
+                        t = Transform(*enu_origin)
                 else:
+                    # 如果没有clip_hdmap.json,使用第一帧GPS
+                    print("[WARNING] 未找到 clip_hdmap.json, 使用第一帧GPS作为ENU原点")
                     enu_origin = [gps_data["llh"][0], gps_data["llh"][1], gps_data["llh"][2]]
                     data_dict["enu_origin"] = {
                         "longitude": enu_origin[0],
@@ -407,6 +583,16 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         return True
 
     except Exception as e:
+        # 忽略 Broken pipe 错误(通常是日志输出被截断),不影响数据生成
+        import errno
+        if isinstance(e, OSError) and e.errno == errno.EPIPE:
+            print(f"[WARNING] Broken pipe error (non-fatal), data conversion may have succeeded")
+            # 检查关键输出文件是否存在
+            plannergt_output = os.path.join(root_path, "plannerGt", "unisceneproto.json")
+            if os.path.exists(plannergt_output):
+                print(f"[INFO] plannerGt output exists, treating as success")
+                return True
+        
         print("Processing Error", e)
         cmd = f"mv {root_path} {root_path}_convert_failure"
         print(cmd)
@@ -419,25 +605,85 @@ def process_one_scene_papgt2uniscene_muti(args):
 
 
 def process_scenes_by_folder(root_path: str, use_multithread: bool = False, s3_path: str = ""):
+    """
+    处理文件夹中的所有场景
+    【鲁棒性增强】自动检测并支持两种目录结构:
+    1. 传统结构: root_path/{case_name}/ (向后兼容)
+    2. 多片段结构: root_path/{parser_name}/{parser_name}_{sub_type}_{start_ts}_{end_ts}/ (新功能)
+    
+    自动检测逻辑:
+    - 如果目录包含 pilotGtParser/ 和 pvbGt/,则视为传统单场景
+    - 如果目录只包含子目录且子目录名包含 _pre_/_post_,则视为多片段结构
+    """
     if not use_multithread:
         for case in os.listdir(root_path):
-            if os.path.isdir(os.path.join(root_path, case)):
-                process_one_scene_papgt2uniscene(os.path.join(root_path, case), os.path.join(s3_path, case))
+            case_path = os.path.join(root_path, case)
+            if os.path.isdir(case_path):
+                # 【鲁棒性增强】智能检测目录结构
+                # 1. 检查是否包含标准的 pilotGtParser 和 pvbGt 目录 (传统单场景)
+                has_pilot_gt = os.path.exists(os.path.join(case_path, "pilotGtParser"))
+                has_pvb_gt = os.path.exists(os.path.join(case_path, "pvbGt"))
+                
+                # 2. 获取所有子目录
+                subdirs = [d for d in os.listdir(case_path) if os.path.isdir(os.path.join(case_path, d))]
+                
+                # 3. 判断是否为多片段结构
+                is_multi_segment = (
+                    not (has_pilot_gt or has_pvb_gt) and  # 不是传统单场景结构
+                    len(subdirs) > 0 and  # 有子目录
+                    any("_pre_" in d or "_post_" in d or "_trigger_" in d for d in subdirs)  # 子目录名符合多片段命名规则
+                )
+                
+                if is_multi_segment:
+                    # 多片段结构: 遍历每个子目录
+                    print(f"[INFO] 检测到多片段结构: {case},处理 {len(subdirs)} 个子目录")
+                    for subdir in subdirs:
+                        subdir_path = os.path.join(case_path, subdir)
+                        # 验证子目录是否包含必要的数据目录
+                        if os.path.exists(os.path.join(subdir_path, "pilotGtParser")) or os.path.exists(os.path.join(subdir_path, "pvbGt")):
+                            subdir_s3_path = os.path.join(s3_path, case, subdir)
+                            print(f"[INFO] 处理片段: {subdir}")
+                            process_one_scene_papgt2uniscene(subdir_path, subdir_s3_path)
+                        else:
+                            print(f"[WARNING] 跳过片段 {subdir}: 缺少必要的数据目录")
+                else:
+                    # 传统单目录结构
+                    print(f"[INFO] 处理传统单场景: {case}")
+                    process_one_scene_papgt2uniscene(case_path, os.path.join(s3_path, case))
     else:
         import multiprocessing as mp
         from tqdm import tqdm
 
-        cases = []
+        cases_to_process = []
+        
         for case in os.listdir(root_path):
-            if os.path.isdir(os.path.join(root_path, case)):
-                cases.append(case)
+            case_path = os.path.join(root_path, case)
+            if os.path.isdir(case_path):
+                # 【鲁棒性增强】智能检测目录结构
+                has_pilot_gt = os.path.exists(os.path.join(case_path, "pilotGtParser"))
+                has_pvb_gt = os.path.exists(os.path.join(case_path, "pvbGt"))
+                subdirs = [d for d in os.listdir(case_path) if os.path.isdir(os.path.join(case_path, d))]
+                
+                is_multi_segment = (
+                    not (has_pilot_gt or has_pvb_gt) and
+                    len(subdirs) > 0 and
+                    any("_pre_" in d or "_post_" in d or "_trigger_" in d for d in subdirs)
+                )
+                
+                if is_multi_segment:
+                    # 多片段结构: 添加每个子目录
+                    for subdir in subdirs:
+                        subdir_path = os.path.join(case_path, subdir)
+                        if os.path.exists(os.path.join(subdir_path, "pilotGtParser")) or os.path.exists(os.path.join(subdir_path, "pvbGt")):
+                            subdir_s3_path = os.path.join(s3_path, case, subdir)
+                            cases_to_process.append((subdir_path, subdir_s3_path))
+                else:
+                    # 传统单目录结构
+                    cases_to_process.append((case_path, os.path.join(s3_path, case)))
 
         pool = mp.Pool(8)
-
-        args = [(os.path.join(root_path, case), os.path.join(s3_path, case))
-                for case in cases]
-        for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene_muti, args),
-                        total=len(args), desc='Processing Scene'):
+        for res in tqdm(pool.imap_unordered(process_one_scene_papgt2uniscene_muti, cases_to_process),
+                        total=len(cases_to_process), desc='Processing Scene'):
             pass
 
         pool.close()

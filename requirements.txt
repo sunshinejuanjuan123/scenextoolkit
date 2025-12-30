@@ -8,4 +8,7 @@ logxtoolkit
 click
 webcolors
 
-logxmining @ git+https://robot:t5mz6aZzhVQqD5X-Jsej@gitlab.senseauto.com/flow/logxminingsdk.git@dev
+# logxmining @ git+https://robot:t5mz6aZzhVQqD5X-Jsej@gitlab.senseauto.com/flow/logxminingsdk.git@dev
+
+# 使用 SSH 方式克隆（避免 HTTPS token 过期问题）
+logxmining @ git+ssh://git@gitlab.senseauto.com/flow/logxminingsdk.git@dev
