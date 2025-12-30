@@ -117,6 +117,8 @@ def simple_parser_ego_state_fro_csv(csv_data: pd.DataFrame):
     
     return result
 
+from mapxtoolkit.utils.transform import Transform
+
 src_jsonl = sys.argv[1]
 dst_geojson = sys.argv[2]
 

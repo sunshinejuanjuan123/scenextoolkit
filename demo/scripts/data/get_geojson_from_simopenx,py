@@ -1,0 +1,67 @@
+#!/usr/bin/python3
+# -*- coding:utf-8 -*-
+'''
+@Author: zhangjiahao1@senseauto.com
+@Date: 2025/08/07 10:20:59
+@Desc:
+
+    从simopenx中提取首尾帧在地图上的线段
+
+'''
+
+
+import os
+import json
+import glob
+from copy import deepcopy
+
+from mapxtoolkit.utils.transform import Transform
+
+from shapely.geometry import LineString, Polygon
+
+
+def segment_intersects_or_inside(line1, line2):
+    line1 = LineString(line1)
+    line2 = LineString(line2)
+    polygon = line1.buffer(10)
+    return polygon.intersects(line2) or polygon.contains(line2)
+
+
+default_feature = {
+    'type': 'Feature',
+    'geometry': {
+        'type': 'LineString',
+        'coordinates': []
+    },
+    'properties': {
+        "name": "default"
+    },
+}
+
+features = []
+
+for unisceneroot in glob.glob("/data/pvbconverter_WAIC_ALL_ORIGIN3/*"):
+    agent_list = os.path.join(unisceneroot, "simOpenx/agent_list.json")
+    if not os.path.exists(agent_list):
+        continue
+    agent_list = json.load(open(agent_list, "r"))
+
+    mapfile = os.path.join(unisceneroot, "pilotGtParser/clip_hdmap.json")
+    origin = json.load(open(mapfile, "r"))["value0"]["header"]["origin"]
+    tf = Transform(origin["lon"], origin["lat"], origin["height"])
+
+    feature = deepcopy(default_feature)
+    feature['properties']['name'] = unisceneroot
+    feature['properties']['data-tag'] = open(os.path.join(unisceneroot, "pvbGt/data-tag.json"), "r").read()
+
+    feature['geometry']['coordinates'].append(tf.WGS2GCJ(tf.ENU2LLH([agent_list["EgoCar"]["initialX"], agent_list["EgoCar"]["initialY"], 0])))
+    feature['geometry']['coordinates'].append(tf.WGS2GCJ(tf.ENU2LLH([agent_list["EgoCar"]["destinationX"], agent_list["EgoCar"]["destinationY"], 0])))
+
+    features.append(feature)
+
+geojson = {'type': 'FeatureCollection', 'features': features}
+
+print(geojson)
+
+with open("/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/test/pvbjson/waic_simopenx3.geojson", "w") as f:
+    json.dump(geojson, f)
