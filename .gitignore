@@ -18,3 +18,7 @@ dist
 !doc/*.mp4
 
 test/model/**
+
+deps/
+process_scene/
+test/data/

@@ -44,12 +44,13 @@ def get_yaml_dict_from_json(json_path: str) -> dict:
 
 def load_dict_data(data_path: str) -> list:
     if data_path.endswith('.json'):
-        if isinstance(load_json(data_path), dict):
-            return [load_json(data_path)]
-        elif isinstance(load_json(data_path), list):
-            return load_json(data_path)
+        data = load_json(data_path)
+        if isinstance(data, dict):
+            return [data]
+        elif isinstance(data, list):
+            return data
         else:
-            raise ValueError('json data should be dict or list')
+            raise ValueError(f'json data should be dict or list, but got {type(data)}. File: {data_path}')
     elif data_path.endswith('.yaml'):
         return list(load_yaml(data_path).values())
     elif data_path.endswith('.jsonl'):

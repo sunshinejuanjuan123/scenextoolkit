@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 pwd
 
 $PIP_PATH install -r requirements.txt
-$PIP_PATH install ultralytics
+# $PIP_PATH install ultralytics

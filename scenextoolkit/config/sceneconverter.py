@@ -11,7 +11,14 @@ class PapGt2UnisceneConfig:
     IS_PRELABEL: int
     EGO_PVB_LABEL: str
     DAYTIME_ONLY: bool
-    USE_LIDAR_POSE: bool
+    USE_LIDAR_POSE: bool  # 是否使用 LiDAR SLAM 位姿（slam_pose.csv）
+    
+    # 全局统一地图配置 - 用于确保所有 case 使用相同的 ENU 原点
+    # GLOBAL_HDMAP_PATH: str = "/mnt/iag/zhangjiahao1/case_product/map_raw/gaosu_12_5_clip_hdmap.json"
+    GLOBAL_HDMAP_PATH: str = "/mnt/iag/zhangjiahao1/case_product/map_raw/cut_lingang_hdmap.json"
+    # GLOBAL_HDMAP_PATH: str = "/mnt/iag/zhangjiahao1/case_product/map_raw/gaosu_hdmap.json"
+    
+    USE_GLOBAL_HDMAP: bool = True  # 是否启用全局统一地图
 
     @staticmethod
     def default():
@@ -26,8 +33,8 @@ class PapGt2UnisceneConfig:
         PapGt2UnisceneConfig.IS_PRELABEL = 0
         PapGt2UnisceneConfig.EGO_PVB_LABEL = "VEHICLE_CAR"
         PapGt2UnisceneConfig.DAYTIME_ONLY = False
-        PapGt2UnisceneConfig.USE_LIDAR_POSE = True
-
+        PapGt2UnisceneConfig.USE_LIDAR_POSE = True  # 默认使用 LiDAR SLAM 位姿（slam_pose.csv）
+        
     @staticmethod
     def papgt_prelabel():
         PapGt2UnisceneConfig.default()

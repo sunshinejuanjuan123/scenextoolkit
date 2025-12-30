@@ -22,7 +22,7 @@ from scenextoolkit.utils.map_getter import get_tencent_hdmap_from_csv, is_in_sen
 from scenextoolkit.utils.exception import exception_handler
 from scenextoolkit.config.map import delivery_mapping, SenseautoHDMap
 from scenextoolkit.sceneconverter.papgt2uniscene.convert import process_one_scene_papgt2uniscene
-from scenextoolkit.config.sceneconverter import update_productline
+from scenextoolkit.config.sceneconverter import update_productline, PapGt2UnisceneConfig
 
 import shutil
 
@@ -54,7 +54,20 @@ def uniscene_proto_combiner(input_files: typing.List[str], output_file: str, bou
         dfs += [df]
     pandas.concat(dfs).to_csv(os.path.join(output_file, "pilotGtParser/ved", "slam_pose.csv"), index=False)
 
-    shutil.copy("/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/waichdmap.json", os.path.join(output_file, "pilotGtParser/clip_hdmap.json"))
+    # 使用全局统一地图 (如果启用)
+    GLOBAL_HDMAP_PATH = PapGt2UnisceneConfig.GLOBAL_HDMAP_PATH
+    if PapGt2UnisceneConfig.USE_GLOBAL_HDMAP and os.path.exists(GLOBAL_HDMAP_PATH):
+        print(f"[INFO]  使用全局统一地图: {GLOBAL_HDMAP_PATH}")
+        shutil.copy(GLOBAL_HDMAP_PATH, os.path.join(output_file, "pilotGtParser/clip_hdmap.json"))
+    else:
+        # 降级: 使用老的硬编码路径
+        legacy_map_path = "/home/SENSETIME/zhangjiahao1/Desktop/Project/uniad_data/scenextoolkit/waichdmap.json"
+        if os.path.exists(legacy_map_path):
+            print(f"[WARNING]   全局地图未配置,使用遗留路径: {legacy_map_path}")
+            shutil.copy(legacy_map_path, os.path.join(output_file, "pilotGtParser/clip_hdmap.json"))
+        else:
+            raise FileNotFoundError(f"地图文件未找到: {GLOBAL_HDMAP_PATH} 和 {legacy_map_path}")
+    
     hdmap_tencent_to_sensetime(os.path.join(output_file, "pilotGtParser/clip_hdmap.json"))
 
     # if is_in_sensetime_hdmap_boundary(os.path.join(output_file, "pilotGtParser/ved", "bynav_inspva.csv")) or SenseautoHDMap.force_target_map is True:

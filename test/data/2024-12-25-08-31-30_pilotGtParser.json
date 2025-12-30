@@ -1,1 +1,24 @@
-{"root": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt", "anno": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/2025_01_26_15_49_40_gt.jsonl", "anno_backflow": "ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2025_01/2025_01_19/zhiji-L027/autolabel-16482/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/gt/pvb/gt.jsonl", "case_name": "2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt", "pap_case_name": "20241225083210_20241225083239-ShangHai-zhiji-L027", "vehicle_id": "zhiji-L027", "frame_num": 296, "meta_json": "ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2025_01/2025_01_19/zhiji-L027/autolabel-16482/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/meta.json", "ann_manual_label": {"ann_manual_label_platform": "sensebee", "ann_manual_label_task_id": "42393"}, "ann_quality_check": {"ann_quality_check_type": "pvbGtQc", "ann_quality_check_id": -1}, "video_path": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/visualize/42393_2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.mp4", "video_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/visualize/42393_2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=VWPQ0ACku%2FHL2pTOsFsXdkRMr8s%3D&Expires=2601881099", "eval_image_path": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/evaluation/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.png", "eval_image_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/evaluation/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=UH%2FmKRx1JLhI%2F6Dg2g8vaUeXLN4%3D&Expires=2601881108", "level": null, "scene": "pilot"}
+{
+    "root": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt",
+    "anno": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/2025_01_26_15_49_40_gt.jsonl",
+    "anno_backflow": "ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2025_01/2025_01_19/zhiji-L027/autolabel-16482/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/gt/pvb/gt.jsonl",
+    "case_name": "2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt",
+    "pap_case_name": "20241225083210_20241225083239-ShangHai-zhiji-L027",
+    "vehicle_id": "zhiji-L027",
+    "frame_num": 296,
+    "meta_json": "ad_system_common_auto:s3://sdc3-gt-label-2/pvbGt/2025_01/2025_01_19/zhiji-L027/autolabel-16482/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/meta.json",
+    "ann_manual_label": {
+        "ann_manual_label_platform": "sensebee",
+        "ann_manual_label_task_id": "42393"
+    },
+    "ann_quality_check": {
+        "ann_quality_check_type": "pvbGtQc",
+        "ann_quality_check_id": -1
+    },
+    "video_path": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/visualize/42393_2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.mp4",
+    "video_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/visualize/42393_2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.mp4?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=VWPQ0ACku%2FHL2pTOsFsXdkRMr8s%3D&Expires=2601881099",
+    "eval_image_path": "ad_system_common_auto:s3://sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/evaluation/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.png",
+    "eval_image_url": "http://auto-business.st-sh-01.sensecoreapi-oss.cn/sdc3-gt-label-2/qc/2508/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt/evaluation/2024-12-25-08-31-30_L2_zhiji-L027_16482_pvbGt_key_frame_engine.True_projection_optim.False.png?AWSAccessKeyId=45DJ69SBDGDFITJT9PCD&Signature=UH%2FmKRx1JLhI%2F6Dg2g8vaUeXLN4%3D&Expires=2601881108",
+    "level": null,
+    "scene": "pilot"
+}

@@ -14,7 +14,7 @@ import click
 
 from scenextoolkit.utils.aoss import WarpedClient
 
-ADS_PATH = "ads-cli"
+ADS_PATH = "/mnt/iag/zhangjiahao1/trellis_ws/scenextoolkitsdk/ads-cli"
 
 
 @click.group()
