@@ -123,7 +123,11 @@ class Camera(BaseElement):
         cam = Camera()
         cam._camera_id = cam_id
         cam._camera_name = cam_name
-        cam._camera_model = 'PINHOLE' if not 'fov195' in cam_name else 'FISHEYE'
+        cam._camera_model = (
+            'FISHEYE'
+            if ('fov195' in cam_name or 'fov200' in cam_name)
+            else 'PINHOLE'
+        )
         cam._intrinsic_matrix = np.array(cam_info['camera_intrinsic'])
         cam._extrinsic_matrix = np.linalg.inv(np.array(cam_info['extrinsic']))
         cam._extrinsic_matrix[:3, :3] = np.array([[0, -1, 0], [0, 0, -1], [1, 0, 0]]) @ cam._extrinsic_matrix[:3, :3]

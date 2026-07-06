@@ -23,6 +23,8 @@ from scenextoolkit.utils.time import get_beijing_mstimestamp_from_gpsstr, get_da
 from scenextoolkit.utils.proto import pvb_intrinsics_matrix_to_params, pvb_extrinsics_matrix_to_params, pvb_label_to_type, list_to_point, list_to_quaternion
 from scenextoolkit.config.sceneconverter import PapGt2UnisceneConfig
 from scenextoolkit.utils.miner import generate_e2e_uniscene as mining
+
+POSE_SOURCE = "auto"  # auto | backend_pose | bynav_inspva
 # from scenextoolkit.sceneconverter.uniscene2detr3d import proc_one_case_pvbgt2detr3d, dump_train_json_local
 from scenextoolkit.utils.exception import exception_handler
 from scenextoolkit.scenequery.elements import Camera
@@ -360,6 +362,51 @@ def papgt_flow_frame_extract(data_dict: dict, frame_data: dict, timestamp_uni: f
 from shapely.geometry import Point, Polygon
 
 
+def _import_load_ego_pose_result():
+    try:
+        from build_pvbgt_from_vd_parser import load_ego_pose_result
+        return load_ego_pose_result
+    except ImportError:
+        import importlib.util
+        from pathlib import Path as _Path
+
+        for _bpf in (
+            _Path(__file__).resolve().parents[4] / "gsr" / "script" / "build_pvbgt_from_vd_parser.py",
+            _Path(__file__).resolve().parents[3] / "code" / "gsr" / "script" / "build_pvbgt_from_vd_parser.py",
+        ):
+            if _bpf.is_file():
+                _spec = importlib.util.spec_from_file_location("build_pvbgt_from_vd_parser", _bpf)
+                _mod = importlib.util.module_from_spec(_spec)
+                _spec.loader.exec_module(_mod)
+                return _mod.load_ego_pose_result
+    raise ImportError("build_pvbgt_from_vd_parser.load_ego_pose_result not found")
+
+
+def _load_gps_result(parser_path: str, logger):
+    pose_source = POSE_SOURCE
+    backend_pose_path = os.path.join(
+        parser_path, "geometryGt", "slam_output", "map_generation_results", "backend-pose.txt"
+    )
+    if pose_source in ("auto", "backend_pose") and os.path.exists(backend_pose_path):
+        logger.info("using backend-pose.txt")
+        from pathlib import Path as _Path
+        return _import_load_ego_pose_result()(_Path(parser_path), pose_source="backend_pose")
+    if pose_source == "bynav_inspva":
+        logger.info("using bynav_inspva")
+        csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+        csv_data = pd.read_csv(csv_path)
+        return parser_ego_state_fro_csv(csv_data)
+    if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")) and PapGt2UnisceneConfig.USE_LIDAR_POSE:
+        logger.info("using slam pose")
+        csv_path = os.path.join(parser_path, "ved", "slam_pose.csv")
+        csv_data = pd.read_csv(csv_path)
+        return parser_ego_state_fro_csv_slam(csv_data)
+    logger.info("using bynav_inspva")
+    csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
+    csv_data = pd.read_csv(csv_path)
+    return parser_ego_state_fro_csv(csv_data)
+
+
 @exception_handler
 def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_slice=slice(0, None), boundary=None):
 
@@ -377,19 +424,7 @@ def process_one_scene_papgt2uniscene(root_path: str, s3_path: str = "", anno_sli
         parser_path = os.path.join(root_path, "pilotGtParser")
         pvb_path = os.path.join(root_path, "pvbGt")
 
-        # 检查是否使用 SLAM 位姿（如果配置启用且文件存在）
-        if os.path.exists(os.path.join(parser_path, "ved", "slam_pose.csv")) and PapGt2UnisceneConfig.USE_LIDAR_POSE == True:
-            logger.info("using slam pose")
-            csv_path = os.path.join(parser_path, "ved", "slam_pose.csv")
-            csv_data = pd.read_csv(csv_path)
-            # 获取索引
-            gps_result = parser_ego_state_fro_csv_slam(csv_data)
-        else:
-            logger.info("using bynav_inspva")
-            csv_path = os.path.join(parser_path, "ved", "bynav_inspva.csv")
-            csv_data = pd.read_csv(csv_path)
-            # 获取索引
-            gps_result = parser_ego_state_fro_csv(csv_data)
+        gps_result = _load_gps_result(parser_path, logger)
 
         anno_path = os.path.join(pvb_path, "gt.jsonl")
         save_path = os.path.join(root_path, "plannerGt", "unisceneproto.json")

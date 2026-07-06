@@ -22,3 +22,8 @@ test/model/**
 deps/
 process_scene/
 test/data/
+trainlist_tsr.jsonl
+.cursor/skills/scenextoolkit-aoss/SKILL.md
+deps/aoss-python-sdk-2.2.6.tar.gz
+deps/awscli-1.25.97.tar.gz
+scenextoolkit/scenemetric/model/twinlitenet/best.pth
